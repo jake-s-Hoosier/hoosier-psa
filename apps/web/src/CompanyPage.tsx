@@ -9,6 +9,7 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { CompanyAgreements } from "./AgreementsPage";
+import { HistoryPanel } from "./HistoryPanel";
 import { Pill } from "./Pill";
 import { NewTicketDialog } from "./TicketsPage";
 import {
@@ -293,6 +294,11 @@ export function CompanyPage({
           onClose={() => setTicketDialog(null)}
           onCreated={(t) => navigate(`/tickets/${t.id}`)}
         />
+      )}
+      {can("system.audit.read") && (
+        <div className="card card-pad">
+          <HistoryPanel entity="company" id={company.id} />
+        </div>
       )}
     </>
   );

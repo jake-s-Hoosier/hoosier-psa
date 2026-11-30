@@ -1,6 +1,8 @@
 import type { Agreement, AgreementAddition, AgreementDetail } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Chips } from "./Chips";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
+import { HistoryPanel } from "./HistoryPanel";
 import {
   type Lookups,
   addAddition,
@@ -63,6 +65,65 @@ function StatusBadge({ a }: { a: Agreement }) {
 // Agreements screen
 // ---------------------------------------------------------------------------------------------
 
+const agreementColumns: Column<Agreement>[] = [
+  {
+    key: "company",
+    label: "Company",
+    sortKey: "company",
+    render: (a) => <Link to={`/companies/${a.companyId}`}>{a.company}</Link>,
+  },
+  {
+    key: "name",
+    label: "Agreement",
+    sortKey: "name",
+    required: true,
+    render: (a) => <Link to={`/agreements/${a.id}`}>{a.name}</Link>,
+  },
+  { key: "type", label: "Type", sortKey: "type", className: "muted", render: (a) => a.type },
+  { key: "status", label: "Status", sortKey: "status", render: (a) => <StatusBadge a={a} /> },
+  {
+    key: "startDate",
+    label: "Start",
+    sortKey: "startDate",
+    defaultVisible: false,
+    className: "muted",
+    render: (a) => shortDate(a.startDate),
+  },
+  {
+    key: "endDate",
+    label: "End",
+    sortKey: "endDate",
+    defaultVisible: false,
+    className: "muted",
+    render: (a) => (a.endDate ? shortDate(a.endDate) : "—"),
+  },
+  {
+    key: "billCycle",
+    label: "Bills",
+    sortKey: "billCycle",
+    defaultVisible: false,
+    className: "muted",
+    render: (a) => CYCLE_LABEL[a.billCycle] ?? a.billCycle,
+  },
+  {
+    key: "poNumber",
+    label: "PO",
+    sortKey: "poNumber",
+    defaultVisible: false,
+    className: "muted",
+    render: (a) => a.poNumber ?? "—",
+  },
+  // Kept last: the footer total sits under it.
+  {
+    key: "rmr",
+    label: "Monthly",
+    sortKey: "rmr",
+    required: true,
+    className: "num",
+    render: (a) => usd(a.rmr),
+  },
+];
+
 export function AgreementsPage(props: {
   can: (key: string) => boolean;
   lookups: Lookups | null;
@@ -76,12 +137,18 @@ export function AgreementsPage(props: {
   const [reload, setReload] = useState(0);
   const [creating, setCreating] = useState(false);
   const refresh = () => setReload((n) => n + 1);
+  const columns = agreementColumns;
+  const view = useTableView("agreements", columns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload is a manual refetch trigger
   useEffect(() => {
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      listAgreements({ q, status, typeId: typeId || undefined }, ctl.signal)
+      listAgreements(
+        { q, status, typeId: typeId || undefined, sort: { sort: sortKey, dir: sortDir } },
+        ctl.signal,
+      )
         .then((r) => {
           setItems(r.items);
           setError(null);
@@ -94,7 +161,7 @@ export function AgreementsPage(props: {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q, status, typeId, reload]);
+  }, [q, status, typeId, reload, sortKey, sortDir]);
 
   const totalRmr = (items ?? []).reduce((s, a) => s + Number(a.rmr), 0);
 
@@ -143,49 +210,31 @@ export function AgreementsPage(props: {
                 </option>
               ))}
             </select>
+            <ColumnPicker columns={columns} view={view} />
           </div>
           {error && <div className="state error">{error}</div>}
           {items === null && !error && <div className="state">Loading…</div>}
           {items?.length === 0 && <div className="state">No agreements match.</div>}
           {items && items.length > 0 && (
-            <table>
-              <thead>
+            <DataTable
+              columns={columns}
+              view={view}
+              rows={items}
+              rowKey={(a) => a.id}
+              rowClass={(a) => (a.id === props.routeId ? "selected" : undefined)}
+              footer={(count) => (
                 <tr>
-                  <th>Company</th>
-                  <th>Agreement</th>
-                  <th>Type</th>
-                  <th>Status</th>
-                  <th className="num">Monthly</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((a) => (
-                  <tr key={a.id} className={a.id === props.routeId ? "selected" : undefined}>
-                    <td>
-                      <Link to={`/companies/${a.companyId}`}>{a.company}</Link>
-                    </td>
-                    <td>
-                      <Link to={`/agreements/${a.id}`}>{a.name}</Link>
-                    </td>
-                    <td className="muted">{a.type}</td>
-                    <td>
-                      <StatusBadge a={a} />
-                    </td>
-                    <td className="num">{usd(a.rmr)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={4} className="muted">
+                  <td colSpan={Math.max(count - 1, 1)} className="muted">
                     {items.length} {items.length === 1 ? "agreement" : "agreements"} listed
                   </td>
-                  <td className="num">
-                    <strong>{usd(totalRmr)}</strong>
-                  </td>
+                  {count > 1 && (
+                    <td className="num">
+                      <strong>{usd(totalRmr)}</strong>
+                    </td>
+                  )}
                 </tr>
-              </tfoot>
-            </table>
+              )}
+            />
           )}
         </div>
         {props.routeId !== null && (
@@ -193,6 +242,7 @@ export function AgreementsPage(props: {
             key={props.routeId}
             id={props.routeId}
             canWrite={props.can("billing.agreement.write")}
+            canAudit={props.can("system.audit.read")}
             lookups={props.lookups}
             onChanged={refresh}
             onClose={() => navigate("/agreements")}
@@ -229,6 +279,7 @@ type Dialog =
 function AgreementDetailPanel(props: {
   id: number;
   canWrite: boolean;
+  canAudit: boolean;
   lookups: Lookups | null;
   onChanged: () => void;
   onClose: () => void;
@@ -478,6 +529,7 @@ function AgreementDetailPanel(props: {
           onSaved={changed}
         />
       )}
+      {props.canAudit && <HistoryPanel entity="agreement" id={props.id} />}
     </aside>
   );
 }

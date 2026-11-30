@@ -20,6 +20,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 
 const OPERATING_TZ = "America/Indiana/Indianapolis";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: OPERATING_TZ }).format(new Date());
@@ -78,6 +79,21 @@ const SELECT_AGREEMENT = `
     JOIN crm.company c ON c.id = a.company_id
     JOIN crm.company bc ON bc.id = a.bill_to_company_id
     JOIN billing.agreement_type t ON t.id = a.type_id`;
+
+export const AGREEMENT_SORT = {
+  id: "a.id",
+  name: "lower(a.name)",
+  company: "lower(c.name)",
+  type: "t.name",
+  status: STATUS_SQL,
+  startDate: "a.start_date",
+  endDate: "a.end_date",
+  billCycle: "a.bill_cycle",
+  poNumber: "a.po_number",
+  rmr: `(SELECT COALESCE(sum(round(x.quantity * x.unit_price, 2)), 0) FROM billing.agreement_addition x
+          WHERE x.agreement_id = a.id AND NOT x.already_billed AND x.effective_from <= $1::date
+            AND (x.effective_to IS NULL OR x.effective_to >= $1::date))`,
+};
 
 function toAgreement(r: AgreementRow): Agreement {
   return {
@@ -272,7 +288,7 @@ export const agreementRoutes: FastifyPluginAsync = async (app) => {
       params,
     );
     const rows = await app.pool.query<AgreementRow>(
-      `${SELECT_AGREEMENT} ${whereSql} ORDER BY c.name, a.name
+      `${SELECT_AGREEMENT} ${whereSql} ${orderBy(AGREEMENT_SORT, q.sort, q.dir, "c.name, a.name", "a.id")}
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, q.limit, q.offset],
     );

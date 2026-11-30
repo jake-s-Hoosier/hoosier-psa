@@ -8,6 +8,8 @@ import type {
 import { useCallback, useEffect, useState } from "react";
 import { Chips } from "./Chips";
 import { CreditMemosTab, InvoiceCredits } from "./CreditUI";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
+import { HistoryPanel } from "./HistoryPanel";
 import { InvoicePayments, PaymentsTab } from "./PaymentsUI";
 import {
   type RunTarget,
@@ -536,6 +538,80 @@ function NewRunDialog(props: { onClose: () => void; onCreated: (r: BillingRun) =
 // Invoices
 // ---------------------------------------------------------------------------------------------
 
+const invoiceColumns: Column<Invoice>[] = [
+  {
+    key: "number",
+    label: "No.",
+    sortKey: "number",
+    required: true,
+    render: (i) => <Link to={`/billing/${i.id}`}>{number(i)}</Link>,
+  },
+  { key: "company", label: "Customer", sortKey: "company", render: (i) => i.company },
+  {
+    key: "invoiceDate",
+    label: "Date",
+    sortKey: "invoiceDate",
+    render: (i) => shortDate(i.invoiceDate),
+  },
+  {
+    key: "dueDate",
+    label: "Due",
+    sortKey: "dueDate",
+    defaultVisible: false,
+    render: (i) => shortDate(i.dueDate),
+  },
+  { key: "status", label: "Status", sortKey: "status", render: (i) => <Badge status={i.status} /> },
+  {
+    key: "terms",
+    label: "Terms",
+    sortKey: "terms",
+    defaultVisible: false,
+    className: "muted",
+    render: (i) => i.terms ?? "—",
+  },
+  {
+    key: "poNumber",
+    label: "PO",
+    sortKey: "poNumber",
+    defaultVisible: false,
+    className: "muted",
+    render: (i) => i.poNumber ?? "—",
+  },
+  {
+    key: "subtotal",
+    label: "Subtotal",
+    sortKey: "subtotal",
+    defaultVisible: false,
+    className: "num",
+    render: (i) => usd(i.subtotal),
+  },
+  {
+    key: "taxTotal",
+    label: "Tax",
+    sortKey: "taxTotal",
+    defaultVisible: false,
+    className: "num",
+    render: (i) => usd(i.taxTotal),
+  },
+  { key: "total", label: "Total", sortKey: "total", className: "num", render: (i) => usd(i.total) },
+  {
+    key: "amountPaid",
+    label: "Paid",
+    sortKey: "amountPaid",
+    defaultVisible: false,
+    className: "num",
+    render: (i) => usd(i.amountPaid),
+  },
+  {
+    key: "balance",
+    label: "Balance",
+    sortKey: "balance",
+    defaultVisible: false,
+    className: "num",
+    render: (i) => usd((Number(i.total) - Number(i.amountPaid)).toFixed(2)),
+  },
+];
+
 function InvoicesTab(props: { can: (key: string) => boolean; routeId: number | null }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -543,12 +619,14 @@ function InvoicesTab(props: { can: (key: string) => boolean; routeId: number | n
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const refresh = () => setReload((n) => n + 1);
+  const view = useTableView("invoices", invoiceColumns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload is a manual refetch trigger
   useEffect(() => {
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      listInvoices({ q, status }, ctl.signal)
+      listInvoices({ q, status, sort: { sort: sortKey, dir: sortDir } }, ctl.signal)
         .then((r) => {
           setItems(r.items);
           setError(null);
@@ -561,7 +639,7 @@ function InvoicesTab(props: { can: (key: string) => boolean; routeId: number | n
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q, status, reload]);
+  }, [q, status, reload, sortKey, sortDir]);
 
   return (
     <div className="split">
@@ -586,37 +664,19 @@ function InvoicesTab(props: { can: (key: string) => boolean; routeId: number | n
               { value: "void", label: "Void" },
             ]}
           />
+          <ColumnPicker columns={invoiceColumns} view={view} />
         </div>
         {error && <div className="state error">{error}</div>}
         {!items && !error && <div className="state">Loading…</div>}
         {items && items.length === 0 && <div className="state">No invoices match.</div>}
         {items && items.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>No.</th>
-                <th>Customer</th>
-                <th>Date</th>
-                <th>Status</th>
-                <th className="num">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id} className={i.id === props.routeId ? "selected" : undefined}>
-                  <td>
-                    <Link to={`/billing/${i.id}`}>{number(i)}</Link>
-                  </td>
-                  <td>{i.company}</td>
-                  <td>{shortDate(i.invoiceDate)}</td>
-                  <td>
-                    <Badge status={i.status} />
-                  </td>
-                  <td className="num">{usd(i.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={invoiceColumns}
+            view={view}
+            rows={items}
+            rowKey={(i) => i.id}
+            rowClass={(i) => (i.id === props.routeId ? "selected" : undefined)}
+          />
         )}
       </div>
       {props.routeId !== null && (
@@ -880,6 +940,7 @@ function InvoicePanel(props: {
       {dialog?.kind === "void" && (
         <VoidDialog invoice={inv} onClose={() => setDialog(null)} onSaved={changed} />
       )}
+      {props.can("system.audit.read") && <HistoryPanel entity="invoice" id={props.id} />}
     </aside>
   );
 }

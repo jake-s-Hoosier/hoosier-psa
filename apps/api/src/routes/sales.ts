@@ -17,6 +17,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 
 type Q = Pick<pg.Pool, "query">;
 const optNum = (v: string | null) => (v === null ? null : Number(v));
@@ -64,6 +65,19 @@ const SELECT_OPP = `
     LEFT JOIN crm.site st ON st.id = o.site_id
     LEFT JOIN crm.contact ct ON ct.id = o.contact_id
     LEFT JOIN iam.member m ON m.id = o.owner_member_id`;
+
+export const OPP_SORT = {
+  id: "o.id",
+  name: "lower(o.name)",
+  company: "lower(c.name)",
+  stage: "s.sort_order",
+  owner: "owner",
+  expectedAmount: "o.expected_amount",
+  weighted: "weighted",
+  expectedClose: "o.expected_close",
+  source: "o.source",
+  createdAt: "o.created_at",
+};
 
 const toOpp = (r: OppRow): Opportunity => ({
   id: Number(r.id),
@@ -244,7 +258,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
     );
     values.push(qs.limit, qs.offset);
     const { rows } = await app.pool.query<OppRow>(
-      `${SELECT_OPP} ${clause} ORDER BY s.sort_order, o.expected_close NULLS LAST, o.id DESC
+      `${SELECT_OPP} ${clause} ${orderBy(OPP_SORT, qs.sort, qs.dir, "s.sort_order, o.expected_close NULLS LAST, o.id DESC", "o.id")}
         LIMIT $${values.length - 1} OFFSET $${values.length}`,
       values,
     );

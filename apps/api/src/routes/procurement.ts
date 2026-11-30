@@ -15,6 +15,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 
 type Q = Pick<pg.Pool, "query">;
 const optNum = (v: string | null) => (v === null ? null : Number(v));
@@ -64,6 +65,20 @@ const SELECT_PO = `
         CROSS JOIN LATERAL (SELECT COALESCE(sum(rl.quantity), 0) AS qty
                               FROM procurement.receipt_line rl WHERE rl.po_line_id = l.id) r
        WHERE l.po_id = po.id) x ON true`;
+
+export const PO_SORT = {
+  id: "po.id",
+  poNumber: "po.po_number",
+  vendor: "lower(v.name)",
+  status: "po.status",
+  project: "pr.name",
+  expectedDate: "po.expected_date",
+  orderedAt: "po.ordered_at",
+  createdAt: "po.created_at",
+  linesTotal: "lines_total",
+  receivedValue: "received_value",
+  openValue: "open_value",
+};
 
 const toPo = (r: PoRow): PurchaseOrder => ({
   id: Number(r.id),
@@ -222,6 +237,8 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
         status: z
           .enum(["draft", "ordered", "partial", "received", "closed", "canceled", "open", "all"])
           .default("all"),
+        sort: z.string().max(40).optional(),
+        dir: z.enum(["asc", "desc"]).optional(),
       })
       .parse(req.query);
     const where: string[] = [];
@@ -237,7 +254,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     if (qs.status === "open") where.push("po.status IN ('draft','ordered','partial')");
     else if (qs.status !== "all") add("po.status", qs.status);
     const { rows } = await app.pool.query<PoRow>(
-      `${SELECT_PO} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY po.id DESC LIMIT 300`,
+      `${SELECT_PO} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ${orderBy(PO_SORT, qs.sort, qs.dir, "po.id DESC", "po.id")} LIMIT 300`,
       values,
     );
     return { items: rows.map(toPo) };

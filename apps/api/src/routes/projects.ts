@@ -16,6 +16,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 import { checkMilestoneTotal, listMilestones } from "./orders.js";
 
 type Q = Pick<pg.Pool, "query">;
@@ -64,6 +65,24 @@ const SELECT_PROJECT = `
     FROM project.project p
     JOIN crm.company c ON c.id = p.company_id
     LEFT JOIN crm.site st ON st.id = p.site_id`;
+
+export const PROJECT_SORT = {
+  id: "p.id",
+  name: "lower(p.name)",
+  company: "lower(c.name)",
+  site: "st.name",
+  projectType: "p.project_type",
+  status: "p.status",
+  billingMethod: "p.billing_method",
+  estimatedStart: "p.estimated_start",
+  estimatedEnd: "p.estimated_end",
+  actualStart: "p.actual_start",
+  actualEnd: "p.actual_end",
+  budgetHours: "p.budget_hours",
+  ticketCount: "ticket_count",
+  openTicketCount: "open_ticket_count",
+  hoursLogged: "hours_logged",
+};
 
 interface PhaseRow {
   id: string;
@@ -235,7 +254,7 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
     );
     values.push(qs.limit, qs.offset);
     const { rows } = await app.pool.query<ProjectRow>(
-      `${SELECT_PROJECT} ${clause} ORDER BY p.id DESC LIMIT $${values.length - 1} OFFSET $${values.length}`,
+      `${SELECT_PROJECT} ${clause} ${orderBy(PROJECT_SORT, qs.sort, qs.dir, "p.id DESC", "p.id")} LIMIT $${values.length - 1} OFFSET $${values.length}`,
       values,
     );
     return { items: rows.map(toProject), total: Number(total.rows[0]?.n ?? 0) };

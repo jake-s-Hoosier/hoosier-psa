@@ -136,11 +136,39 @@ async function request<T>(
 
 const get = <T>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
 
-export function listCompanies(q: string, signal?: AbortSignal): Promise<ListResponse<Company>> {
+/** Sort order a list asks the server for (the column key and direction the user clicked). */
+export interface SortParam {
+  sort?: string;
+  dir?: "asc" | "desc";
+}
+const withSort = (params: URLSearchParams, s?: SortParam) => {
+  if (s?.sort) {
+    params.set("sort", s.sort);
+    params.set("dir", s.dir ?? "asc");
+  }
+};
+
+export function listCompanies(
+  q: string,
+  signal?: AbortSignal,
+  sort?: SortParam,
+): Promise<ListResponse<Company>> {
   const params = new URLSearchParams({ limit: "100" });
+  withSort(params, sort);
   if (q.trim()) params.set("q", q.trim());
   return get(`/api/v1/companies?${params}`, signal);
 }
+
+export interface SavedTableView {
+  key: string;
+  columns: string[] | null;
+  sort: string | null;
+  dir: "asc" | "desc" | null;
+}
+export const listMyViews = (signal?: AbortSignal) =>
+  get<{ items: SavedTableView[] }>("/api/v1/me/views", signal);
+export const saveMyView = (key: string, body: Omit<SavedTableView, "key">) =>
+  request<void>("PUT", `/api/v1/me/views/${encodeURIComponent(key)}`, body);
 
 export interface SystemStatus {
   environment: "development" | "test" | "uat" | "shadow" | "production";
@@ -186,6 +214,7 @@ export function listTickets(
     excludeProjectTickets?: boolean;
     ownerMemberId?: number;
     limit?: number;
+    sort?: SortParam;
   },
   signal?: AbortSignal,
 ): Promise<ListResponse<Ticket>> {
@@ -197,6 +226,7 @@ export function listTickets(
   if (p.companyId) params.set("companyId", String(p.companyId));
   if (p.siteId) params.set("siteId", String(p.siteId));
   if (p.contactId) params.set("contactId", String(p.contactId));
+  withSort(params, p.sort);
   return get(`/api/v1/tickets?${params}`, signal);
 }
 
@@ -586,13 +616,14 @@ export async function exportPayPeriodCsv(id: number): Promise<void> {
 
 // ---- Agreements ----
 export const listAgreements = (
-  p: { q?: string; status?: string; companyId?: number; typeId?: number },
+  p: { q?: string; status?: string; companyId?: number; typeId?: number; sort?: SortParam },
   signal?: AbortSignal,
 ) => {
   const params = new URLSearchParams({ limit: "200", status: p.status ?? "active" });
   if (p.q?.trim()) params.set("q", p.q.trim());
   if (p.companyId) params.set("companyId", String(p.companyId));
   if (p.typeId) params.set("typeId", String(p.typeId));
+  withSort(params, p.sort);
   return get<ListResponse<Agreement>>(`/api/v1/agreements?${params}`, signal);
 };
 export const getAgreement = (id: number, signal?: AbortSignal) =>
@@ -659,10 +690,11 @@ export const discardBillingRun = (id: number) =>
 export const postBillingRun = (id: number) =>
   request<BillingRun>("POST", `/api/v1/billing/runs/${id}/post`);
 export const listInvoices = (
-  p: { q?: string; status?: string; companyId?: number },
+  p: { q?: string; status?: string; companyId?: number; sort?: SortParam },
   signal?: AbortSignal,
 ) => {
   const params = new URLSearchParams({ limit: "200", status: p.status ?? "all" });
+  withSort(params, p.sort);
   if (p.q?.trim()) params.set("q", p.q.trim());
   if (p.companyId) params.set("companyId", String(p.companyId));
   return get<ListResponse<Invoice>>(`/api/v1/billing/invoices?${params}`, signal);
@@ -795,10 +827,11 @@ export const voidCreditMemo = (id: number, reason: string) =>
 
 // ---- Projects ----
 export const listProjects = (
-  p: { q?: string; state?: "active" | "closed" | "all"; companyId?: number },
+  p: { q?: string; state?: "active" | "closed" | "all"; companyId?: number; sort?: SortParam },
   signal?: AbortSignal,
 ) => {
   const params = new URLSearchParams({ limit: "200", state: p.state ?? "active" });
+  withSort(params, p.sort);
   if (p.q) params.set("q", p.q);
   if (p.companyId) params.set("companyId", String(p.companyId));
   return get<ListResponse<Project>>(`/api/v1/projects?${params}`, signal);
@@ -844,10 +877,17 @@ export const getPipeline = (signal?: AbortSignal) =>
     }>;
   }>("/api/v1/sales/pipeline", signal);
 export const listOpportunities = (
-  p: { q?: string; state?: "open" | "won" | "lost" | "all"; stageId?: number; companyId?: number },
+  p: {
+    q?: string;
+    state?: "open" | "won" | "lost" | "all";
+    stageId?: number;
+    companyId?: number;
+    sort?: SortParam;
+  },
   signal?: AbortSignal,
 ) => {
   const params = new URLSearchParams({ limit: "200", state: p.state ?? "open" });
+  withSort(params, p.sort);
   if (p.q) params.set("q", p.q);
   if (p.stageId) params.set("stageId", String(p.stageId));
   if (p.companyId) params.set("companyId", String(p.companyId));
@@ -894,10 +934,11 @@ export const deleteExternalRef = (id: number) =>
 
 // ---- Sales orders and billing milestones ----
 export const listOrders = (
-  p: { opportunityId?: number; status?: string },
+  p: { opportunityId?: number; status?: string; sort?: SortParam },
   signal?: AbortSignal,
 ) => {
   const params = new URLSearchParams({ status: p.status ?? "all" });
+  withSort(params, p.sort);
   if (p.opportunityId) params.set("opportunityId", String(p.opportunityId));
   return get<{ items: SalesOrder[] }>(`/api/v1/sales/orders?${params}`, signal);
 };
@@ -979,10 +1020,11 @@ export interface PurchaseOrderDetail {
   receipts: Receipt[];
 }
 export const listPurchaseOrders = (
-  p: { status?: string; projectId?: number; vendorId?: number },
+  p: { status?: string; projectId?: number; vendorId?: number; sort?: SortParam },
   signal?: AbortSignal,
 ) => {
   const params = new URLSearchParams({ status: p.status ?? "open" });
+  withSort(params, p.sort);
   if (p.projectId) params.set("projectId", String(p.projectId));
   if (p.vendorId) params.set("vendorId", String(p.vendorId));
   return get<{ items: PurchaseOrder[] }>(`/api/v1/procurement/orders?${params}`, signal);
@@ -1007,3 +1049,25 @@ export const receivePurchaseOrder = (id: number, body: ReceiptCreate) =>
   );
 export const deleteReceipt = (id: number) =>
   request<void>("DELETE", `/api/v1/procurement/receipts/${id}`);
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  by: string | null;
+  what: string;
+  rowId: string;
+  action: "INSERT" | "UPDATE" | "DELETE";
+  label: string | null;
+  changes: Array<{ field: string; from: string | null; to: string | null }>;
+}
+export type AuditEntity =
+  | "company"
+  | "ticket"
+  | "project"
+  | "opportunity"
+  | "order"
+  | "purchaseOrder"
+  | "agreement"
+  | "invoice";
+export const getAudit = (entity: AuditEntity, id: number, signal?: AbortSignal) =>
+  get<{ items: AuditEntry[] }>(`/api/v1/audit/${entity}/${id}`, signal);

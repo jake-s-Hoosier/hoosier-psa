@@ -19,6 +19,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { coverageFor } from "../coverage.js";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 
 interface TimeRow {
   id: string;
@@ -51,6 +52,18 @@ const SELECT_TIME = `
          to_char(work_date, 'YYYY-MM-DD') AS work_date, started_at, ended_at, is_timer,
          actual_hours, billed_hours, billable, bill_rate, status, notes
     FROM timekeeping.time_entry`;
+
+export const TIME_SORT = {
+  workDate: "work_date",
+  company: "company",
+  ticket: "ticket_id",
+  hours: "actual_hours",
+  billedHours: "billed_hours",
+  billable: "billable",
+  billRate: "bill_rate",
+  status: "status",
+  startedAt: "started_at",
+};
 
 function toEntry(r: TimeRow): TimeEntry {
   return {
@@ -266,7 +279,7 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
       params,
     );
     const rows = await app.pool.query<TimeRow>(
-      `${SELECT_TIME} ${whereSql} ORDER BY work_date DESC, started_at DESC NULLS LAST, id DESC
+      `${SELECT_TIME} ${whereSql} ${orderBy(TIME_SORT, q.sort, q.dir, "work_date DESC, started_at DESC NULLS LAST, id DESC", "id")}
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, q.limit, q.offset],
     );

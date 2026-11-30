@@ -8,6 +8,7 @@ import {
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 
 interface CompanyRow {
   id: string;
@@ -29,6 +30,18 @@ const SELECT_COMPANY = `
     FROM crm.company c
     JOIN crm.company_status s ON s.id = c.status_id
     LEFT JOIN crm.territory t ON t.id = c.territory_id`;
+
+export const COMPANY_SORT = {
+  id: "c.id",
+  identifier: "c.identifier",
+  name: "lower(c.name)",
+  status: "s.name",
+  territory: "t.name",
+  phone: "c.phone",
+  website: "c.website",
+  createdAt: "c.created_at",
+  updatedAt: "c.updated_at",
+};
 
 function toCompany(r: CompanyRow): Company {
   return {
@@ -66,7 +79,7 @@ export const companyRoutes: FastifyPluginAsync = async (app) => {
       params,
     );
     const rows = await app.pool.query<CompanyRow>(
-      `${SELECT_COMPANY} ${whereSql} ORDER BY c.name LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      `${SELECT_COMPANY} ${whereSql} ${orderBy(COMPANY_SORT, q.sort, q.dir, "lower(c.name), c.id", "c.id")} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, q.limit, q.offset],
     );
     return {

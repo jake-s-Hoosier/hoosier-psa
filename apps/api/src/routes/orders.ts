@@ -17,6 +17,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 
 type Q = Pick<pg.Pool, "query">;
 const optNum = (v: string | null) => (v === null ? null : Number(v));
@@ -56,6 +57,19 @@ const SELECT_ORDER = `
     JOIN crm.company c ON c.id = o.company_id
     LEFT JOIN crm.site st ON st.id = o.site_id
     LEFT JOIN sales.opportunity op ON op.id = o.opportunity_id`;
+
+export const ORDER_SORT = {
+  id: "o.id",
+  name: "lower(o.name)",
+  company: "lower(c.name)",
+  status: "o.status",
+  billingMethod: "o.billing_method",
+  poNumber: "o.po_number",
+  linesTotal: "lines_total",
+  laborHours: "labor_hours",
+  createdAt: "o.created_at",
+  approvedAt: "o.approved_at",
+};
 
 const toOrder = (r: OrderRow): SalesOrder => ({
   id: Number(r.id),
@@ -208,6 +222,8 @@ export const salesOrderRoutes: FastifyPluginAsync = async (app) => {
         status: z
           .enum(["draft", "approved", "converted", "canceled", "open", "all"])
           .default("all"),
+        sort: z.string().max(40).optional(),
+        dir: z.enum(["asc", "desc"]).optional(),
       })
       .parse(req.query);
     const where: string[] = [];
@@ -226,7 +242,7 @@ export const salesOrderRoutes: FastifyPluginAsync = async (app) => {
       where.push(`o.status = $${values.length}`);
     }
     const { rows } = await app.pool.query<OrderRow>(
-      `${SELECT_ORDER} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY o.id DESC LIMIT 200`,
+      `${SELECT_ORDER} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ${orderBy(ORDER_SORT, qs.sort, qs.dir, "o.id DESC", "o.id")} LIMIT 200`,
       values,
     );
     return { items: rows.map(toOrder) };

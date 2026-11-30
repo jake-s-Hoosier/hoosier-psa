@@ -1,6 +1,8 @@
 import type { Agreement, Ticket, TicketNote } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Chip, Chips } from "./Chips";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
+import { HistoryPanel } from "./HistoryPanel";
 import { MoveToCompany } from "./MoveToCompany";
 import { Pill } from "./Pill";
 import { ChargesSection } from "./TicketCharges";
@@ -36,6 +38,107 @@ export interface TicketFilters {
   siteId?: number;
   contactId?: number;
 }
+
+const date = (v: string | null) => (v ? v.slice(0, 10) : "—");
+
+/** Builds the ticket columns; the summary opens the detail panel, so it needs the page's open handler. */
+const ticketColumns = (open: (t: Ticket) => void): Column<Ticket>[] => [
+  { key: "id", label: "#", sortKey: "id", className: "mono", render: (t) => t.id },
+  {
+    key: "summary",
+    label: "Summary",
+    sortKey: "summary",
+    required: true,
+    render: (t) => (
+      <button type="button" className="link" onClick={() => open(t)}>
+        {t.summary}
+      </button>
+    ),
+  },
+  {
+    key: "company",
+    label: "Company",
+    sortKey: "company",
+    render: (t) => <Link to={`/companies/${t.companyId}`}>{t.company}</Link>,
+  },
+  {
+    key: "status",
+    label: "Status",
+    sortKey: "status",
+    render: (t) => <Pill label={t.status} closed={t.isClosed} />,
+  },
+  {
+    key: "priority",
+    label: "Priority",
+    sortKey: "priority",
+    className: "muted",
+    render: (t) => t.priority,
+  },
+  {
+    key: "board",
+    label: "Board",
+    sortKey: "board",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => t.board,
+  },
+  {
+    key: "site",
+    label: "Site",
+    sortKey: "site",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => t.site ?? "—",
+  },
+  {
+    key: "contact",
+    label: "Contact",
+    sortKey: "contact",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => t.contact ?? "—",
+  },
+  {
+    key: "agreement",
+    label: "Agreement",
+    sortKey: "agreement",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => t.agreement ?? "—",
+  },
+  {
+    key: "project",
+    label: "Project",
+    sortKey: "project",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => t.project ?? "—",
+  },
+  {
+    key: "enteredAt",
+    label: "Entered",
+    sortKey: "enteredAt",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => date(t.enteredAt),
+  },
+  {
+    key: "closedAt",
+    label: "Closed",
+    sortKey: "closedAt",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => date(t.closedAt),
+  },
+  {
+    key: "updatedAt",
+    label: "Updated",
+    sortKey: "updatedAt",
+    defaultVisible: false,
+    className: "muted",
+    render: (t) => date(t.updatedAt),
+  },
+];
 
 export function TicketsPage({
   onTimerChange,
@@ -75,6 +178,9 @@ export function TicketsPage({
         )}`;
   const [creating, setCreating] = useState(false);
   const [reload, setReload] = useState(0);
+  const columns = ticketColumns((t) => navigate(`/tickets/${t.id}${search}`));
+  const view = useTableView("tickets", columns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   useEffect(() => {
     getLookups()
@@ -94,6 +200,7 @@ export function TicketsPage({
           boardId,
           excludeProjectTickets: !withProjectTickets,
           ownerMemberId: mineOnly && memberId ? memberId : undefined,
+          sort: { sort: sortKey, dir: sortDir },
           ...filters,
         },
         controller.signal,
@@ -107,7 +214,18 @@ export function TicketsPage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, state, boardId, withProjectTickets, mineOnly, memberId, reload, filterKey]);
+  }, [
+    query,
+    state,
+    boardId,
+    withProjectTickets,
+    mineOnly,
+    memberId,
+    reload,
+    filterKey,
+    view.sort.sort,
+    view.sort.dir,
+  ]);
 
   // The address decides which ticket is open, so links from other screens land on the right one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the address should trigger a fetch
@@ -216,6 +334,7 @@ export function TicketsPage({
               />{" "}
               Include project tickets
             </label>
+            <ColumnPicker columns={columns} view={view} />
           </div>
           {load.state === "loading" && <div className="state">Loading…</div>}
           {load.state === "error" && (
@@ -225,40 +344,13 @@ export function TicketsPage({
             <div className="state">No tickets match.</div>
           )}
           {load.state === "ready" && load.items.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Summary</th>
-                  <th>Company</th>
-                  <th>Status</th>
-                  <th>Priority</th>
-                </tr>
-              </thead>
-              <tbody>
-                {load.items.map((t) => (
-                  <tr key={t.id} className={selected?.id === t.id ? "selected" : undefined}>
-                    <td className="mono">{t.id}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => navigate(`/tickets/${t.id}${search}`)}
-                      >
-                        {t.summary}
-                      </button>
-                    </td>
-                    <td>
-                      <Link to={`/companies/${t.companyId}`}>{t.company}</Link>
-                    </td>
-                    <td>
-                      <Pill label={t.status} closed={t.isClosed} />
-                    </td>
-                    <td className="muted">{t.priority}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              columns={columns}
+              view={view}
+              rows={load.items}
+              rowKey={(t) => t.id}
+              rowClass={(t) => (selected?.id === t.id ? "selected" : undefined)}
+            />
           )}
         </div>
         {selected && lookups && (
@@ -732,6 +824,7 @@ function TicketDetail(props: {
           </button>
         </>
       )}
+      {props.can("system.audit.read") && <HistoryPanel entity="ticket" id={ticket.id} />}
     </aside>
   );
 }

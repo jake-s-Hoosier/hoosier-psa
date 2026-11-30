@@ -11,6 +11,8 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Chips } from "./Chips";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
+import { HistoryPanel } from "./HistoryPanel";
 import { MilestonesPanel } from "./OrdersUI";
 import {
   type Lookups,
@@ -86,17 +88,125 @@ export function ProjectsPage(props: {
 
 // ---- List ----
 
+const dateOrDash = (v: string | null) => (v ? v.slice(0, 10) : "—");
+
+const projectColumns: Column<Project>[] = [
+  {
+    key: "name",
+    label: "Project",
+    sortKey: "name",
+    required: true,
+    render: (p) => <Link to={`/projects/${p.id}`}>{p.name}</Link>,
+  },
+  { key: "company", label: "Customer", sortKey: "company", render: (p) => p.company },
+  {
+    key: "status",
+    label: "Status",
+    sortKey: "status",
+    render: (p) => <StatusBadge status={p.status} />,
+  },
+  {
+    key: "billing",
+    label: "Billing",
+    sortKey: "billingMethod",
+    render: (p) => methodText(p.billingMethod, p.billingAmount),
+  },
+  {
+    key: "site",
+    label: "Site",
+    sortKey: "site",
+    defaultVisible: false,
+    className: "muted",
+    render: (p) => p.site ?? "—",
+  },
+  {
+    key: "projectType",
+    label: "Type",
+    sortKey: "projectType",
+    defaultVisible: false,
+    className: "muted",
+    render: (p) => p.projectType ?? "—",
+  },
+  {
+    key: "estimatedStart",
+    label: "Est. start",
+    sortKey: "estimatedStart",
+    defaultVisible: false,
+    className: "muted",
+    render: (p) => dateOrDash(p.estimatedStart),
+  },
+  {
+    key: "estimatedEnd",
+    label: "Est. end",
+    sortKey: "estimatedEnd",
+    defaultVisible: false,
+    className: "muted",
+    render: (p) => dateOrDash(p.estimatedEnd),
+  },
+  {
+    key: "actualStart",
+    label: "Started",
+    sortKey: "actualStart",
+    defaultVisible: false,
+    className: "muted",
+    render: (p) => dateOrDash(p.actualStart),
+  },
+  {
+    key: "actualEnd",
+    label: "Ended",
+    sortKey: "actualEnd",
+    defaultVisible: false,
+    className: "muted",
+    render: (p) => dateOrDash(p.actualEnd),
+  },
+  {
+    key: "budgetHours",
+    label: "Budget hrs",
+    sortKey: "budgetHours",
+    defaultVisible: false,
+    className: "num",
+    render: (p) => (p.budgetHours === null ? "—" : Number(p.budgetHours).toFixed(1)),
+  },
+  {
+    key: "ticketCount",
+    label: "Tickets",
+    sortKey: "ticketCount",
+    defaultVisible: false,
+    className: "num",
+    render: (p) => p.ticketCount,
+  },
+  {
+    key: "openTicketCount",
+    label: "Open tickets",
+    sortKey: "openTicketCount",
+    className: "num",
+    render: (p) => p.openTicketCount,
+  },
+  {
+    key: "hoursLogged",
+    label: "Hours",
+    sortKey: "hoursLogged",
+    className: "num",
+    render: (p) => Number(p.hoursLogged).toFixed(1),
+  },
+];
+
 function ProjectList({ can }: { can: (key: string) => boolean }) {
   const [q, setQ] = useState("");
   const [state, setState] = useState<"active" | "closed" | "all">("active");
   const [items, setItems] = useState<Project[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const view = useTableView("projects", projectColumns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   useEffect(() => {
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      listProjects({ q: q.trim() || undefined, state }, ctl.signal)
+      listProjects(
+        { q: q.trim() || undefined, state, sort: { sort: sortKey, dir: sortDir } },
+        ctl.signal,
+      )
         .then((r) => {
           setItems(r.items);
           setError(null);
@@ -109,7 +219,7 @@ function ProjectList({ can }: { can: (key: string) => boolean }) {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q, state]);
+  }, [q, state, sortKey, sortDir]);
 
   return (
     <>
@@ -140,39 +250,13 @@ function ProjectList({ can }: { can: (key: string) => boolean }) {
               { value: "all", label: "All" },
             ]}
           />
+          <ColumnPicker columns={projectColumns} view={view} />
         </div>
         {error && <div className="state error">{error}</div>}
         {!items && !error && <div className="state">Loading…</div>}
         {items && items.length === 0 && <div className="state">No projects match.</div>}
         {items && items.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Customer</th>
-                <th>Status</th>
-                <th>Billing</th>
-                <th className="num">Open tickets</th>
-                <th className="num">Hours</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <Link to={`/projects/${p.id}`}>{p.name}</Link>
-                  </td>
-                  <td>{p.company}</td>
-                  <td>
-                    <StatusBadge status={p.status} />
-                  </td>
-                  <td>{methodText(p.billingMethod, p.billingAmount)}</td>
-                  <td className="num">{p.openTicketCount}</td>
-                  <td className="num">{Number(p.hoursLogged).toFixed(1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={projectColumns} view={view} rows={items} rowKey={(p) => p.id} />
         )}
       </div>
       {creating && (
@@ -501,6 +585,11 @@ function ProjectDetail(props: {
             navigate("/billing");
           }}
         />
+      )}
+      {props.can("system.audit.read") && (
+        <div className="card card-pad">
+          <HistoryPanel entity="project" id={props.id} />
+        </div>
       )}
     </>
   );

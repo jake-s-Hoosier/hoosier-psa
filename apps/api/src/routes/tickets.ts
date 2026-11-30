@@ -12,6 +12,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
+import { orderBy } from "../sorting.js";
 import { reapplyCoverage } from "./time.js";
 
 interface TicketRow {
@@ -62,6 +63,22 @@ const SELECT_TICKET = `
     LEFT JOIN billing.agreement ag ON ag.id = t.agreement_id
     LEFT JOIN project.project pj ON pj.id = t.project_id
     LEFT JOIN project.phase ph ON ph.id = t.phase_id`;
+
+export const TICKET_SORT = {
+  id: "t.id",
+  summary: "lower(t.summary)",
+  company: "lower(c.name)",
+  site: "st.name",
+  contact: "contact",
+  board: "b.name",
+  status: "s.name",
+  priority: "p.sort_order",
+  agreement: "ag.name",
+  project: "pj.name",
+  enteredAt: "t.entered_at",
+  closedAt: "t.closed_at",
+  updatedAt: "t.updated_at",
+};
 
 const optId = (v: string | null) => (v === null ? null : Number(v));
 
@@ -181,7 +198,7 @@ export const ticketRoutes: FastifyPluginAsync = async (app) => {
       params,
     );
     const rows = await app.pool.query<TicketRow>(
-      `${SELECT_TICKET} ${whereSql} ORDER BY p.sort_order, t.entered_at DESC
+      `${SELECT_TICKET} ${whereSql} ${orderBy(TICKET_SORT, q.sort, q.dir, "p.sort_order, t.entered_at DESC", "t.id")}
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, q.limit, q.offset],
     );

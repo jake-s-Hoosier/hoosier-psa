@@ -7,6 +7,9 @@ export const idSchema = z.coerce.number().int().positive();
 export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
+  /** Column key to sort by (each list allows its own set) and direction; unknown keys are ignored. */
+  sort: z.string().max(40).optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
 });
 
 export const companySchema = z.object({

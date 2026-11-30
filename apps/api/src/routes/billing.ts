@@ -35,6 +35,7 @@ import { HttpError } from "../errors.js";
 import { renderInvoicePdf } from "../invoice-pdf.js";
 import type { MailSender } from "../mail/send.js";
 import { sellerFromEnv } from "../seller.js";
+import { orderBy } from "../sorting.js";
 
 const OPERATING_TZ = "America/Indiana/Indianapolis";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: OPERATING_TZ }).format(new Date());
@@ -83,6 +84,21 @@ const SELECT_INVOICE = `
     JOIN crm.company c ON c.id = i.company_id
     LEFT JOIN catalog.billing_terms t ON t.id = i.billing_terms_id
     LEFT JOIN catalog.tax_code tc ON tc.id = i.tax_code_id`;
+
+export const INVOICE_SORT = {
+  number: "i.invoice_number",
+  company: "lower(c.name)",
+  invoiceDate: "i.invoice_date",
+  dueDate: "i.due_date",
+  status: "i.status",
+  terms: "t.name",
+  poNumber: "i.po_number",
+  subtotal: "i.subtotal",
+  taxTotal: "i.tax_total",
+  total: "i.total",
+  amountPaid: "i.amount_paid",
+  balance: "(i.total - i.amount_paid)",
+};
 
 function warningsFor(
   r: Pick<InvoiceRow, "status" | "has_tax_code" | "has_terms" | "has_qb" | "tax_exempt">,
@@ -1587,7 +1603,7 @@ export const billingRoutes: FastifyPluginAsync = async (app) => {
     const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
     const { rows } = await app.pool.query<InvoiceRow>(
       `${SELECT_INVOICE} ${clause}
-        ORDER BY i.invoice_date DESC, i.invoice_number DESC NULLS FIRST, i.id DESC
+        ${orderBy(INVOICE_SORT, q.sort, q.dir, "i.invoice_date DESC, i.invoice_number DESC NULLS FIRST, i.id DESC", "i.id")}
         LIMIT ${q.limit} OFFSET ${q.offset}`,
       params,
     );

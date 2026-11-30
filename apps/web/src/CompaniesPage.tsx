@@ -1,5 +1,6 @@
 import type { Company } from "@hoosier/shared";
 import { useEffect, useState } from "react";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { Pill } from "./Pill";
 import { type Lookups, createCompany, getLookups, listCompanies } from "./api";
 import { msg } from "./common";
@@ -10,17 +11,75 @@ type Load =
   | { state: "error"; message: string }
   | { state: "ready"; items: Company[]; total: number };
 
+const columns: Column<Company>[] = [
+  {
+    key: "identifier",
+    label: "ID",
+    sortKey: "identifier",
+    className: "mono",
+    render: (c) => c.identifier,
+  },
+  {
+    key: "name",
+    label: "Name",
+    sortKey: "name",
+    required: true,
+    render: (c) => <Link to={`/companies/${c.id}`}>{c.name}</Link>,
+  },
+  { key: "status", label: "Status", sortKey: "status", render: (c) => <Pill label={c.status} /> },
+  {
+    key: "territory",
+    label: "Territory",
+    sortKey: "territory",
+    className: "muted",
+    render: (c) => c.territory ?? "—",
+  },
+  {
+    key: "phone",
+    label: "Phone",
+    sortKey: "phone",
+    className: "muted",
+    render: (c) => c.phone ?? "—",
+  },
+  {
+    key: "website",
+    label: "Website",
+    sortKey: "website",
+    defaultVisible: false,
+    className: "muted",
+    render: (c) => c.website ?? "—",
+  },
+  {
+    key: "createdAt",
+    label: "Created",
+    sortKey: "createdAt",
+    defaultVisible: false,
+    className: "muted",
+    render: (c) => c.createdAt.slice(0, 10),
+  },
+  {
+    key: "updatedAt",
+    label: "Updated",
+    sortKey: "updatedAt",
+    defaultVisible: false,
+    className: "muted",
+    render: (c) => c.updatedAt.slice(0, 10),
+  },
+];
+
 export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
   const [query, setQuery] = useState("");
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [creating, setCreating] = useState(false);
+  const view = useTableView("companies", columns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   useEffect(() => {
     const controller = new AbortController();
     setLoad({ state: "loading" });
     // Debounce typing so we do not query on every keystroke.
     const timer = setTimeout(() => {
-      listCompanies(query, controller.signal)
+      listCompanies(query, controller.signal, { sort: sortKey, dir: sortDir })
         .then((r) => setLoad({ state: "ready", items: r.items, total: r.total }))
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
@@ -31,7 +90,7 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, sortKey, sortDir]);
 
   return (
     <>
@@ -54,6 +113,7 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <ColumnPicker columns={columns} view={view} />
         </div>
         {load.state === "loading" && <div className="state">Loading…</div>}
         {load.state === "error" && (
@@ -63,32 +123,7 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
           <div className="state">No companies match.</div>
         )}
         {load.state === "ready" && load.items.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Status</th>
-                <th>Territory</th>
-                <th>Phone</th>
-              </tr>
-            </thead>
-            <tbody>
-              {load.items.map((c) => (
-                <tr key={c.id}>
-                  <td className="mono">{c.identifier}</td>
-                  <td>
-                    <Link to={`/companies/${c.id}`}>{c.name}</Link>
-                  </td>
-                  <td>
-                    <Pill label={c.status} />
-                  </td>
-                  <td className="muted">{c.territory ?? "—"}</td>
-                  <td className="muted">{c.phone ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={columns} view={view} rows={load.items} rowKey={(c) => c.id} />
         )}
       </div>
       {creating && (

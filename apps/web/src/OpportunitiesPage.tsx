@@ -10,6 +10,8 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Chips } from "./Chips";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
+import { HistoryPanel } from "./HistoryPanel";
 import { OrdersPanel } from "./OrdersUI";
 import { Pill } from "./Pill";
 import {
@@ -70,6 +72,60 @@ export function OpportunitiesPage(props: {
   );
 }
 
+const oppColumns: Column<Opportunity>[] = [
+  {
+    key: "name",
+    label: "Opportunity",
+    sortKey: "name",
+    required: true,
+    render: (o) => (
+      <>
+        <Link to={`/opportunities/${o.id}`}>{o.name}</Link>
+        {o.openTasks > 0 && <span className="badge status-pending">{o.openTasks} tasks</span>}
+      </>
+    ),
+  },
+  { key: "company", label: "Customer", sortKey: "company", render: (o) => o.company },
+  { key: "stage", label: "Stage", sortKey: "stage", render: (o) => <Pill label={o.stage} /> },
+  { key: "owner", label: "Owner", sortKey: "owner", render: (o) => o.owner ?? "—" },
+  {
+    key: "expectedClose",
+    label: "Close",
+    sortKey: "expectedClose",
+    render: (o) => (o.expectedClose ? shortDate(o.expectedClose) : "—"),
+  },
+  {
+    key: "source",
+    label: "Source",
+    sortKey: "source",
+    defaultVisible: false,
+    className: "muted",
+    render: (o) => o.source ?? "—",
+  },
+  {
+    key: "createdAt",
+    label: "Created",
+    sortKey: "createdAt",
+    defaultVisible: false,
+    className: "muted",
+    render: (o) => o.createdAt.slice(0, 10),
+  },
+  {
+    key: "expectedAmount",
+    label: "Amount",
+    sortKey: "expectedAmount",
+    className: "num",
+    render: (o) => (o.expectedAmount ? usd(o.expectedAmount) : "—"),
+  },
+  {
+    key: "weighted",
+    label: "Weighted",
+    sortKey: "weighted",
+    className: "num",
+    render: (o) => usd(o.weightedAmount),
+  },
+];
+
 function OpportunityList({ can }: { can: (key: string) => boolean }) {
   const [q, setQ] = useState("");
   const [state, setState] = useState<"open" | "won" | "lost" | "all">("open");
@@ -79,6 +135,8 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
   const [pipeline, setPipeline] = useState<Awaited<ReturnType<typeof getPipeline>>["items"]>([]);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const view = useTableView("opportunities", oppColumns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   useEffect(() => {
     listSalesStages()
@@ -91,7 +149,12 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
     const t = setTimeout(() => {
       Promise.all([
         listOpportunities(
-          { q: q.trim() || undefined, state, stageId: stageId || undefined },
+          {
+            q: q.trim() || undefined,
+            state,
+            stageId: stageId || undefined,
+            sort: { sort: sortKey, dir: sortDir },
+          },
           ctl.signal,
         ),
         getPipeline(ctl.signal),
@@ -109,7 +172,7 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q, state, stageId]);
+  }, [q, state, stageId, sortKey, sortDir]);
 
   const totalWeighted = pipeline.reduce((a, p) => a + Number(p.weightedAmount), 0);
 
@@ -175,44 +238,13 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
               </option>
             ))}
           </select>
+          <ColumnPicker columns={oppColumns} view={view} />
         </div>
         {error && <div className="state error">{error}</div>}
         {!items && !error && <div className="state">Loading…</div>}
         {items && items.length === 0 && <div className="state">No opportunities match.</div>}
         {items && items.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Opportunity</th>
-                <th>Customer</th>
-                <th>Stage</th>
-                <th>Owner</th>
-                <th>Close</th>
-                <th className="num">Amount</th>
-                <th className="num">Weighted</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <Link to={`/opportunities/${o.id}`}>{o.name}</Link>
-                    {o.openTasks > 0 && (
-                      <span className="badge status-pending">{o.openTasks} tasks</span>
-                    )}
-                  </td>
-                  <td>{o.company}</td>
-                  <td>
-                    <Pill label={o.stage} />
-                  </td>
-                  <td>{o.owner ?? "—"}</td>
-                  <td>{o.expectedClose ? shortDate(o.expectedClose) : "—"}</td>
-                  <td className="num">{o.expectedAmount ? usd(o.expectedAmount) : "—"}</td>
-                  <td className="num">{usd(o.weightedAmount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={oppColumns} view={view} rows={items} rowKey={(o) => o.id} />
         )}
       </div>
       {creating && (
@@ -360,6 +392,11 @@ function OpportunityDetail(props: {
 
       {lostFor !== null && (
         <LostDialog onClose={() => setLostFor(null)} onLost={(reason) => moveTo(lostFor, reason)} />
+      )}
+      {props.can("system.audit.read") && (
+        <div className="card card-pad">
+          <HistoryPanel entity="opportunity" id={opp.id} />
+        </div>
       )}
     </>
   );
