@@ -68,49 +68,89 @@ export function CompanyPage({
   if (error) return <div className="state error">Could not load this company: {error}</div>;
   if (!data) return <div className="state">Loading…</div>;
   const { company, sites, contacts, alerts, stats } = data;
+  const primarySite =
+    sites.find((x) => x.isBilling) ?? sites.find((x) => x.isDefaultService) ?? sites[0];
 
   return (
     <>
       <a className="link back" href="#/companies">
         ← All companies
       </a>
-      <div className="page-header">
-        <h2>{company.name}</h2>
-        <span className="mono muted">{company.identifier}</span>
-        <Pill label={company.status} />
-        {company.isLead && <span className="badge">Lead</span>}
-        {company.isVendor && <span className="badge">Vendor</span>}
-        {canWrite && (
-          <button type="button" className="btn" onClick={() => setEditingCompany(true)}>
-            Edit
-          </button>
-        )}
-        {can("accounting.export") && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              queueQbExport({ kind: "customer", subjectId: company.id })
-                .then(() =>
-                  setQbNote("Queued for QuickBooks. See the QuickBooks page for the result."),
-                )
-                .catch((e) => setQbNote(msg(e)))
-            }
-          >
-            Send to QuickBooks
-          </button>
-        )}
-        {can("service.ticket.write") && (
-          <button type="button" className="btn primary" onClick={() => setTicketDialog({})}>
-            New ticket
-          </button>
-        )}
+      <div className="card company-card">
+        <div className="company-avatar" aria-hidden="true">
+          {company.name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase())
+            .join("")}
+        </div>
+        <div className="company-main">
+          <div className="company-title">
+            <h2>{company.name}</h2>
+            <Pill label={company.status} />
+            {company.isLead && <span className="badge">Lead</span>}
+            {company.isVendor && <span className="badge">Vendor</span>}
+          </div>
+          <div className="company-facts">
+            <span className="mono muted">{company.identifier}</span>
+            {company.territory && <span>{company.territory}</span>}
+            {company.phone && (
+              <a className="link" href={`tel:${company.phone}`}>
+                {company.phone}
+              </a>
+            )}
+            {company.website && (
+              <a
+                className="link"
+                href={
+                  /^https?:/i.test(company.website) ? company.website : `https://${company.website}`
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {company.website}
+              </a>
+            )}
+            {!company.phone && !company.website && (
+              <span className="muted">No phone or website on file</span>
+            )}
+          </div>
+          {primarySite && (
+            <div className="company-address muted">
+              {primarySite.isBilling ? "Billing address" : "Main site"}: {addressLine(primarySite)}
+            </div>
+          )}
+        </div>
+        <div className="company-actions">
+          {canWrite && (
+            <button type="button" className="btn" onClick={() => setEditingCompany(true)}>
+              Edit
+            </button>
+          )}
+          {can("accounting.export") && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                queueQbExport({ kind: "customer", subjectId: company.id })
+                  .then(() =>
+                    setQbNote("Queued for QuickBooks. See the QuickBooks page for the result."),
+                  )
+                  .catch((e) => setQbNote(msg(e)))
+              }
+            >
+              Send to QuickBooks
+            </button>
+          )}
+          {can("service.ticket.write") && (
+            <button type="button" className="btn primary" onClick={() => setTicketDialog({})}>
+              New ticket
+            </button>
+          )}
+        </div>
       </div>
       {qbNote && <div className="state">{qbNote}</div>}
-      <div className="muted section">
-        {[company.phone, company.website, company.territory].filter(Boolean).join(" · ") ||
-          "No phone or website on file"}
-      </div>
 
       {alerts.length > 0 && (
         <div className="alert-banner" role="alert">
