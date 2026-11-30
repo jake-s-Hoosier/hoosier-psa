@@ -89,6 +89,30 @@ that an item-less line with only a description and amount is accepted by `Invoic
 `CustomerSalesTaxCodeRef` should be sent (history shows `Tax`, blank and `SRV` for customers with identical behavior,
 so it is left out), and which server QuickBooks runs on (it is a separate server of its own; the name is not recorded yet).
 
+### Test connection (built 2026-11-30)
+
+QuickBooks Desktop Enterprise 2024 runs on HSIN-QB01. Armando made a separate **Test Company** file there (not a company
+inside the real file). The existing QODBC read pipeline is unchanged; this is the write path, and it is test-only.
+
+- **Endpoint:** `POST /qbwc` (SOAP 1.1, Intuit's Web Connector protocol: authenticate, sendRequestXML, receiveResponseXML,
+  connectionError, getLastError, closeConnection). Only exists when `QBWC_ENABLED=true`, which config refuses in
+  production and shadow and without a writable database. It signs in with its own username and password.
+- **One file only:** `authenticate` always returns the configured `QBWC_COMPANY_FILE`, never "" (whatever is open), and
+  `sendRequestXML` sends nothing if the Web Connector reports a different file open.
+- **Queue:** `accounting.export_item` (migration 0026): kinds `preflight`, `customer`, `invoice`. Each item first looks the
+  record up in QuickBooks (customer by name, invoice by number) and adopts it if found, else adds it; a session that dies
+  half-way restarts the item from the lookup, so a lost reply cannot add twice. One live item per record. Results (ListID,
+  TxnID, EditSequence, or QuickBooks' error code and message) are kept and failed items can be retried.
+- **QuickBooks check (`preflight`):** read-only queries for terms, tax codes, tax items, the receivables account, the
+  invoice template and items, compared with the names the PSA's mapping uses; reports what is missing in the test file.
+- **Screens:** QuickBooks page (setup file download, the check, the queue), "Send to QuickBooks" on a company and on a
+  posted invoice. Permission `accounting.export` (Billing, Administrator).
+- **Network:** the Web Connector accepts plain http only for localhost, so `tools/qbwc-relay.ps1` runs on the QuickBooks
+  server and forwards to the PSA (alternative: https with a certificate the QuickBooks server trusts).
+- **Still to confirm on the real install:** that the Enterprise 2024 accepts our qbXML 13.0 header and an item-less
+  `InvoiceAdd` line, and the `ItemSalesTaxRef` header behavior. Production export stays behind `INTEGRATIONS_ENABLED`
+  and the go-live gate and is not built.
+
 ### Reliability
 
 - **Queue, not calls.** Posting an invoice inserts an `accounting.export_item` (pending). The worker never

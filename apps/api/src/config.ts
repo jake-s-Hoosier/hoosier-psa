@@ -51,6 +51,20 @@ const envSchema = z.object({
   MAIL_SEND_FROM: z.string().email().optional(),
   /** While set, every invoice email goes to this address instead of the customer (use it for the first live tests). */
   MAIL_SEND_REDIRECT_TO: z.string().email().optional(),
+  /**
+   * The QuickBooks Web Connector endpoint (POST /qbwc). TEST ONLY for now: it is refused in production and shadow,
+   * needs a writable database, and talks to exactly one company file, named below, never "whatever is open".
+   */
+  QBWC_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  /** Full path of the test company file as the QuickBooks server sees it, e.g. C:\\QB\\Test Company.qbw */
+  QBWC_COMPANY_FILE: z.string().min(3).optional(),
+  QBWC_USERNAME: z.string().min(3).default("psa-qbwc"),
+  QBWC_PASSWORD: z.string().min(16).optional(),
+  /** The address the Web Connector calls (written into the .qwc file). Plain http only works for localhost. */
+  QBWC_APP_URL: z.string().url().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;
@@ -87,6 +101,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       throw new Error("The shadow environment never reads mail (it is a read-only copy)");
     if (config.APP_ENV === "production" && !config.INTEGRATIONS_ENABLED)
       throw new Error("In production, MAIL_POLL_ENABLED also needs INTEGRATIONS_ENABLED=true");
+  }
+  if (config.QBWC_ENABLED) {
+    if (config.APP_ENV === "production" || config.APP_ENV === "shadow")
+      throw new Error("QBWC_ENABLED is a test setting: not allowed in production or shadow");
+    if (config.DB_WRITE_MODE !== "read_write")
+      throw new Error("QBWC_ENABLED needs DB_WRITE_MODE=read_write (it records results)");
+    if (!config.QBWC_COMPANY_FILE || !config.QBWC_PASSWORD)
+      throw new Error("QBWC_ENABLED needs QBWC_COMPANY_FILE and QBWC_PASSWORD (16+ characters)");
   }
   if (config.INTEGRATIONS_ENABLED && config.APP_ENV !== "production") {
     throw new Error("INTEGRATIONS_ENABLED=true is only allowed when APP_ENV=production");

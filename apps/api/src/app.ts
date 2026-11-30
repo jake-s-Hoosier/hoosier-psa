@@ -18,6 +18,7 @@ import {
 import type { Config } from "./config.js";
 import { HttpError, errorHandler } from "./errors.js";
 import type { MailSender } from "./mail/send.js";
+import { type QbwcRuntime, accountingRoutes, qbwcEndpoint } from "./routes/accounting.js";
 import { adminRoutes } from "./routes/admin.js";
 import { agreementRoutes } from "./routes/agreements.js";
 import { authRoutes } from "./routes/auth.js";
@@ -71,6 +72,8 @@ export interface InvoiceMailSettings {
 export interface AppDeps {
   pool: Pool;
   invoiceMail?: InvoiceMailSettings;
+  /** The QuickBooks Web Connector test connection; absent unless QBWC_ENABLED. */
+  qbwc?: QbwcRuntime | null;
   config: Pick<Config, "AUTH_MODE" | "LOG_LEVEL" | "APP_ENV" | "DB_WRITE_MODE"> & {
     AUTH_SECRET?: string | undefined;
   };
@@ -79,13 +82,13 @@ export interface AppDeps {
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** Reachable without being signed in. */
 const PUBLIC_PATH =
-  /^\/(healthz|readyz|api\/v1\/system\/status|api\/v1\/auth\/(login|logout))(\?|$)/;
+  /^\/(healthz|readyz|qbwc|api\/v1\/system\/status|api\/v1\/auth\/(login|logout))(\?|$)/;
 /** Reachable part-way through sign-in (password entered, second factor or setup still to do). */
 const SIGN_IN_PATH = /^\/api\/v1\/auth\//;
 /** Writes that are allowed even in read-only mode because they change no business data. */
 const READ_ONLY_EXEMPT = /^\/api\/v1\/auth\/(login|logout|mfa\/verify)(\?|$)/;
 
-export function buildApp({ pool, config, invoiceMail }: AppDeps): FastifyInstance {
+export function buildApp({ pool, config, invoiceMail, qbwc }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: config.LOG_LEVEL === "silent" ? false : { level: config.LOG_LEVEL },
     trustProxy: true, // behind the Cloudflare tunnel
@@ -219,6 +222,8 @@ export function buildApp({ pool, config, invoiceMail }: AppDeps): FastifyInstanc
       writable: config.DB_WRITE_MODE === "read_write",
     });
   }
+  app.register(qbwcEndpoint(qbwc ?? null));
+  app.register(accountingRoutes(qbwc ?? null), { prefix: "/api/v1/accounting" });
   app.register(adminRoutes, { prefix: "/api/v1/admin" });
   app.register(agreementRoutes, { prefix: "/api/v1/agreements" });
   app.register(billingRoutes, { prefix: "/api/v1/billing" });

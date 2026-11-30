@@ -5,6 +5,7 @@ import { loadConfig } from "./config.js";
 import { GraphMailSource } from "./mail/graph.js";
 import { startPoller } from "./mail/poller.js";
 import { GraphMailSender } from "./mail/send.js";
+import { QbwcService } from "./qbwc/service.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -46,9 +47,23 @@ async function main(): Promise<void> {
     config.GRAPH_TENANT_ID &&
     config.GRAPH_CLIENT_ID &&
     config.GRAPH_CLIENT_SECRET;
+  const qbwcSettings = config.QBWC_ENABLED
+    ? {
+        userName: config.QBWC_USERNAME,
+        password: config.QBWC_PASSWORD as string,
+        companyFile: config.QBWC_COMPANY_FILE as string,
+      }
+    : null;
   const app = buildApp({
     pool,
     config,
+    qbwc: qbwcSettings
+      ? {
+          service: new QbwcService(pool, qbwcSettings),
+          settings: qbwcSettings,
+          appUrl: config.QBWC_APP_URL,
+        }
+      : null,
     invoiceMail: {
       sender: canSend
         ? new GraphMailSender({

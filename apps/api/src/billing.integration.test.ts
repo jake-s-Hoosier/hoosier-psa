@@ -398,11 +398,8 @@ suite("billing runs and invoices (integration)", () => {
     await call("POST", `/api/v1/billing/runs/${made.json().id}/post`);
     const posted = (await call("GET", `/api/v1/billing/invoices/${invoice.id}/qbxml`)).json();
     expect(posted.xml).toMatch(/<RefNumber>\d+<\/RefNumber>/);
-    expect(
-      await count(
-        "SELECT count(*) AS n FROM information_schema.tables WHERE table_schema = 'accounting'",
-      ),
-    ).toBe(0);
+    // Previewing a request never queues anything.
+    expect(await count("SELECT count(*) AS n FROM accounting.export_item")).toBe(0);
 
     await pool.query("UPDATE crm.company SET qb_customer_list_id = NULL WHERE id = $1", [acme]);
     const unlinked = (await call("GET", `/api/v1/billing/invoices/${invoice.id}/qbxml`)).json();

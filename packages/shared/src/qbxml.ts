@@ -145,3 +145,129 @@ export function qbInvoiceAdd(input: QbInvoiceInput): QbInvoiceResult {
     `<InvoiceAdd>${header}${lines}</InvoiceAdd></InvoiceAddRq></QBXMLMsgsRq></QBXML>`;
   return { xml, problems, notes };
 }
+
+// ---- Requests used by the Web Connector queue (docs/06) ----
+
+const envelope = (body: string): string =>
+  `<?xml version="1.0" encoding="utf-8"?>\n<?qbxml version="${QBXML_VERSION}"?>\n<QBXML><QBXMLMsgsRq onError="stopOnError">${body}</QBXMLMsgsRq></QBXML>`;
+
+/** QuickBooks customer names are at most 41 characters and cannot contain a colon (that marks a sub-customer). */
+export const qbCustomerName = (name: string): string =>
+  name.replace(/:/g, "-").trim().slice(0, 41).trim();
+
+export interface QbCustomerInput {
+  requestId: string;
+  name: string;
+  companyName: string | null;
+  phone: string | null;
+  email: string | null;
+  address: {
+    line1: string | null;
+    line2: string | null;
+    city: string | null;
+    state: string | null;
+    postalCode: string | null;
+  };
+  termsName: string | null;
+}
+
+export function qbCustomerQuery(requestId: string, fullName: string): string {
+  return envelope(
+    `<CustomerQueryRq requestID="${xmlEscape(requestId)}"><FullName>${xmlEscape(fullName)}</FullName><IncludeRetElement>ListID</IncludeRetElement><IncludeRetElement>EditSequence</IncludeRetElement><IncludeRetElement>FullName</IncludeRetElement></CustomerQueryRq>`,
+  );
+}
+
+export function qbCustomerAdd(input: QbCustomerInput): string {
+  const a = input.address;
+  const addr = [
+    tag("Addr1", a.line1),
+    tag("Addr2", a.line2),
+    tag("City", a.city),
+    tag("State", a.state),
+    tag("PostalCode", a.postalCode),
+  ].join("");
+  return envelope(
+    `<CustomerAddRq requestID="${xmlEscape(input.requestId)}"><CustomerAdd>${tag("Name", qbCustomerName(input.name))}${tag("CompanyName", input.companyName ? input.companyName.slice(0, 41) : null)}${addr ? `<BillAddress>${addr}</BillAddress>` : ""}${tag("Phone", input.phone ? input.phone.slice(0, 21) : null)}${tag("Email", input.email)}${input.termsName ? `<TermsRef>${tag("FullName", input.termsName)}</TermsRef>` : ""}</CustomerAdd></CustomerAddRq>`,
+  );
+}
+
+/** Looks an invoice up by number, so a retry adopts the existing one instead of adding a duplicate. */
+export function qbInvoiceQuery(requestId: string, refNumber: string): string {
+  return envelope(
+    `<InvoiceQueryRq requestID="${xmlEscape(requestId)}"><RefNumberFilter><MatchCriterion>Equal</MatchCriterion><RefNumber>${xmlEscape(refNumber)}</RefNumber></RefNumberFilter><IncludeRetElement>TxnID</IncludeRetElement><IncludeRetElement>EditSequence</IncludeRetElement><IncludeRetElement>RefNumber</IncludeRetElement></InvoiceQueryRq>`,
+  );
+}
+
+/** What the "QuickBooks check" asks: only reads, and only the names. */
+export const QB_PREFLIGHT_LISTS = [
+  { rq: "StandardTermsQueryRq", key: "terms", field: "Name" },
+  { rq: "DateDrivenTermsQueryRq", key: "terms", field: "Name" },
+  { rq: "SalesTaxCodeQueryRq", key: "taxCodes", field: "Name" },
+  { rq: "ItemSalesTaxQueryRq", key: "taxItems", field: "Name" },
+  { rq: "AccountQueryRq", key: "accounts", field: "FullName" },
+  { rq: "TemplateQueryRq", key: "templates", field: "Name" },
+  { rq: "ItemQueryRq", key: "items", field: "FullName" },
+] as const;
+export type QbPreflightKey = (typeof QB_PREFLIGHT_LISTS)[number]["key"];
+
+export function qbPreflightRequest(): string {
+  return envelope(
+    QB_PREFLIGHT_LISTS.map(
+      (l, i) =>
+        `<${l.rq} requestID="preflight-${i}"><ActiveStatus>All</ActiveStatus><IncludeRetElement>${l.field}</IncludeRetElement></${l.rq}>`,
+    )
+      // Account and template queries do not take ActiveStatus the same way on every version; keep them plain.
+      .join("")
+      .replace(
+        /(<(?:AccountQueryRq|TemplateQueryRq) requestID="[^"]+">)<ActiveStatus>All<\/ActiveStatus>/g,
+        "$1",
+      ),
+  );
+}
+
+const unxml = (s: string): string =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+
+/** Every value of an element in a response, in order. Responses are simple and flat enough for this. */
+export function xmlValues(xml: string, name: string): string[] {
+  const out: string[] = [];
+  const re = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "g");
+  for (const m of xml.matchAll(re)) out.push(unxml(m[1] ?? ""));
+  return out;
+}
+
+export interface QbResponseStatus {
+  requestId: string;
+  code: number;
+  message: string;
+}
+
+/** The status of each request in a QBXML response (statusCode 0 is success; 1 is "nothing matched"). */
+export function qbStatuses(xml: string): QbResponseStatus[] {
+  const out: QbResponseStatus[] = [];
+  const re = /<(\w+Rs)\b([^>]*)>/g;
+  for (const m of xml.matchAll(re)) {
+    const attrs = m[2] ?? "";
+    const code = /statusCode="(-?\d+)"/.exec(attrs)?.[1];
+    if (code === undefined) continue;
+    out.push({
+      requestId: unxml(/requestID="([^"]*)"/.exec(attrs)?.[1] ?? ""),
+      code: Number(code),
+      message: unxml(/statusMessage="([^"]*)"/.exec(attrs)?.[1] ?? ""),
+    });
+  }
+  return out;
+}
+
+/** Splits a multi-request response into its response elements, by request id. */
+export function qbResponsesById(xml: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const re = /<(\w+Rs)\b[^>]*requestID="([^"]*)"[^>]*?(?:\/>|>([\s\S]*?)<\/\1>)/g;
+  for (const m of xml.matchAll(re)) out.set(unxml(m[2] ?? ""), m[3] ?? "");
+  return out;
+}

@@ -8,6 +8,7 @@ import {
   type InvoiceEmailMode,
   type InvoiceLine,
   type ProjectBillingMode,
+  type QbInvoiceResult,
   type SkippedItem,
   addDaysIso,
   agreementInvoiceLines,
@@ -1153,6 +1154,60 @@ export async function buildInvoicePdf(
   return { pdf: Buffer.from(pdf), name, invoice: inv };
 }
 
+/** The QuickBooks request an invoice would produce (shared by the preview route and the export queue). */
+export async function buildQbInvoice(pool: pg.Pool, id: number): Promise<QbInvoiceResult> {
+  const inv = await loadInvoice(pool, id);
+  const extra = await pool.query<{
+    list_id: string | null;
+    terms: string | null;
+    tax_item: string | null;
+  }>(
+    `SELECT c.qb_customer_list_id AS list_id, bt.qb_terms AS terms, tc.qb_tax_code AS tax_item
+         FROM billing.invoice i
+         JOIN crm.company c ON c.id = i.company_id
+         LEFT JOIN catalog.billing_terms bt ON bt.id = i.billing_terms_id
+         LEFT JOIN catalog.tax_code tc ON tc.id = i.tax_code_id
+        WHERE i.id = $1`,
+    [id],
+  );
+  const items = await pool.query<{ id: string; item: string | null }>(
+    `SELECT l.id, p.qb_item_full_name AS item
+         FROM billing.invoice_line l LEFT JOIN catalog.product p ON p.id = l.product_id
+        WHERE l.invoice_id = $1 AND NOT l.is_void`,
+    [id],
+  );
+  const itemOf = new Map(items.rows.map((r) => [Number(r.id), r.item]));
+  const x = extra.rows[0];
+  const result = qbInvoiceAdd({
+    requestId: `invoice-${id}`,
+    refNumber: inv.invoiceNumber === null ? "DRAFT" : String(inv.invoiceNumber),
+    txnDate: inv.invoiceDate,
+    dueDate: inv.dueDate,
+    customerListId: x?.list_id ?? null,
+    termsName: x?.terms ?? null,
+    salesTaxItem: x?.tax_item ?? null,
+    taxExempt: inv.taxExempt,
+    taxTotal: inv.taxTotal,
+    poNumber: inv.poNumber,
+    memo: inv.notes,
+    lines: (inv.lines ?? [])
+      .filter((l) => itemOf.has(l.id))
+      .map((l) => ({
+        kind: l.kind,
+        description: l.description,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        amount: l.amount,
+        taxable: l.taxable,
+        itemFullName: itemOf.get(l.id) ?? null,
+        serviceDate: l.periodEnd,
+      })),
+  });
+  if (inv.invoiceNumber === null)
+    result.notes.push("A draft has no number yet; DRAFT stands in for the reference number");
+  return result;
+}
+
 export const billingRoutes: FastifyPluginAsync = async (app) => {
   async function runSummary(q: Q, id?: number): Promise<BillingRun[]> {
     const { rows } = await q.query<{
@@ -1718,56 +1773,7 @@ export const billingRoutes: FastifyPluginAsync = async (app) => {
    */
   app.get("/invoices/:id/qbxml", { config: { perm: "billing.invoice.read" } }, async (req) => {
     const { id } = z.object({ id: idSchema }).parse(req.params);
-    const inv = await loadInvoice(app.pool, id);
-    const extra = await app.pool.query<{
-      list_id: string | null;
-      terms: string | null;
-      tax_item: string | null;
-    }>(
-      `SELECT c.qb_customer_list_id AS list_id, bt.qb_terms AS terms, tc.qb_tax_code AS tax_item
-         FROM billing.invoice i
-         JOIN crm.company c ON c.id = i.company_id
-         LEFT JOIN catalog.billing_terms bt ON bt.id = i.billing_terms_id
-         LEFT JOIN catalog.tax_code tc ON tc.id = i.tax_code_id
-        WHERE i.id = $1`,
-      [id],
-    );
-    const items = await app.pool.query<{ id: string; item: string | null }>(
-      `SELECT l.id, p.qb_item_full_name AS item
-         FROM billing.invoice_line l LEFT JOIN catalog.product p ON p.id = l.product_id
-        WHERE l.invoice_id = $1 AND NOT l.is_void`,
-      [id],
-    );
-    const itemOf = new Map(items.rows.map((r) => [Number(r.id), r.item]));
-    const x = extra.rows[0];
-    const result = qbInvoiceAdd({
-      requestId: `invoice-${id}`,
-      refNumber: inv.invoiceNumber === null ? "DRAFT" : String(inv.invoiceNumber),
-      txnDate: inv.invoiceDate,
-      dueDate: inv.dueDate,
-      customerListId: x?.list_id ?? null,
-      termsName: x?.terms ?? null,
-      salesTaxItem: x?.tax_item ?? null,
-      taxExempt: inv.taxExempt,
-      taxTotal: inv.taxTotal,
-      poNumber: inv.poNumber,
-      memo: inv.notes,
-      lines: (inv.lines ?? [])
-        .filter((l) => itemOf.has(l.id))
-        .map((l) => ({
-          kind: l.kind,
-          description: l.description,
-          quantity: l.quantity,
-          unitPrice: l.unitPrice,
-          amount: l.amount,
-          taxable: l.taxable,
-          itemFullName: itemOf.get(l.id) ?? null,
-          serviceDate: l.periodEnd,
-        })),
-    });
-    if (inv.invoiceNumber === null)
-      result.notes.push("A draft has no number yet; DRAFT stands in for the reference number");
-    return result;
+    return buildQbInvoice(app.pool, id);
   });
 
   app.patch("/invoices/:id", { config: { perm: "billing.invoice.write" } }, async (req) => {

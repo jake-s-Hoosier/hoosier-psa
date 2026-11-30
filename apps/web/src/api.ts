@@ -698,6 +698,67 @@ export const unapplyPayment = (id: number, applicationId: number) =>
 export const voidPayment = (id: number, reason: string) =>
   request<Payment>("POST", `/api/v1/payments/${id}/void`, { reason });
 
+// ---- QuickBooks test connection ----
+export interface QbCheckGroup {
+  what: string;
+  found: string[];
+  missing: string[];
+}
+export interface QbStatus {
+  enabled: boolean;
+  companyFile: string | null;
+  userName: string | null;
+  appUrl: string | null;
+  counts: Record<string, number>;
+  lastCheck: { id: string; finishedAt: string; result: { groups: QbCheckGroup[] } } | null;
+}
+export interface QbExport {
+  id: string;
+  kind: "preflight" | "customer" | "invoice";
+  subjectId: string | null;
+  label: string;
+  status: "pending" | "in_progress" | "done" | "error";
+  step: string;
+  adopted: boolean;
+  qbListId: string | null;
+  qbTxnId: string | null;
+  errorCode: number | null;
+  errorMessage: string | null;
+  attempts: number;
+  createdAt: string;
+  finishedAt: string | null;
+}
+export const getQbStatus = (signal?: AbortSignal) =>
+  get<QbStatus>("/api/v1/accounting/qb/status", signal);
+export const listQbExports = (signal?: AbortSignal) =>
+  get<{ items: QbExport[] }>("/api/v1/accounting/exports", signal);
+export const queueQbExport = (
+  body: { kind: "preflight" } | { kind: "customer" | "invoice"; subjectId: number },
+) => request<{ id: number }>("POST", "/api/v1/accounting/exports", body);
+export const retryQbExport = (id: string) =>
+  request<{ id: number }>("POST", `/api/v1/accounting/exports/${id}/retry`);
+/** Saves the Web Connector setup file. */
+export async function downloadQwc(): Promise<void> {
+  const res = await fetch("/api/v1/accounting/qb/qwc", {
+    headers: { "x-dev-member-id": DEV_MEMBER_ID, "x-requested-with": "hoosier-psa" },
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = ((await res.json()) as { detail?: string }).detail ?? detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, detail);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Hoosier-PSA-TEST.qwc";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
 export const listInvoiceEmails = (id: number, signal?: AbortSignal) =>
   request<InvoiceEmailList>("GET", `/api/v1/billing/invoices/${id}/emails`, undefined, signal);
 export const emailInvoice = (id: number, body: InvoiceEmailInput) =>

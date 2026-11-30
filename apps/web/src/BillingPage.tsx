@@ -24,6 +24,7 @@ import {
   openInvoicePdf,
   postBillingRun,
   previewBillingRun,
+  queueQbExport,
   updateInvoice,
   updateInvoiceLine,
   voidInvoice,
@@ -839,6 +840,20 @@ function InvoicePanel(props: {
         >
           {inv.status === "draft" ? "Preview PDF" : "Open PDF"}
         </button>
+        {inv.status !== "draft" && inv.status !== "void" && props.can("accounting.export") && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              run(async () => {
+                await queueQbExport({ kind: "invoice", subjectId: inv.id });
+                return undefined;
+              })
+            }
+          >
+            Send to QuickBooks
+          </button>
+        )}
         {inv.status !== "draft" && inv.status !== "void" && props.can("billing.invoice.send") && (
           <button type="button" className="btn" onClick={() => setDialog({ kind: "email" })}>
             Email invoice

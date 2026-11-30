@@ -65,6 +65,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M9 8.5h6M9 12h6" />
     </>
   ),
+  quickbooks: (
+    <>
+      <path d="M4 7.5c0-1.4 3.6-2.5 8-2.5s8 1.1 8 2.5-3.6 2.5-8 2.5-8-1.1-8-2.5z" />
+      <path d="M4 7.5v9c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-9M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5" />
+    </>
+  ),
   reports: (
     <>
       <path d="M4 20V4M4 20h16" />

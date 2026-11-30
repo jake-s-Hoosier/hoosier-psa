@@ -22,6 +22,7 @@ import {
   listCompanyNotes,
   listCompanyTime,
   listTickets,
+  queueQbExport,
   updateCompany,
   updateContact,
   updateSite,
@@ -44,6 +45,7 @@ export function CompanyPage({
   const [editingCompany, setEditingCompany] = useState(false);
   const [siteDialog, setSiteDialog] = useState<Site | "new" | null>(null);
   const [contactDialog, setContactDialog] = useState<Contact | "new" | null>(null);
+  const [qbNote, setQbNote] = useState<string | null>(null);
   const [ticketDialog, setTicketDialog] = useState<{ siteId?: number; contactId?: number } | null>(
     null,
   );
@@ -82,12 +84,28 @@ export function CompanyPage({
             Edit
           </button>
         )}
+        {can("accounting.export") && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              queueQbExport({ kind: "customer", subjectId: company.id })
+                .then(() =>
+                  setQbNote("Queued for QuickBooks. See the QuickBooks page for the result."),
+                )
+                .catch((e) => setQbNote(msg(e)))
+            }
+          >
+            Send to QuickBooks
+          </button>
+        )}
         {can("service.ticket.write") && (
           <button type="button" className="btn primary" onClick={() => setTicketDialog({})}>
             New ticket
           </button>
         )}
       </div>
+      {qbNote && <div className="state">{qbNote}</div>}
       <div className="muted section">
         {[company.phone, company.website, company.territory].filter(Boolean).join(" · ") ||
           "No phone or website on file"}
