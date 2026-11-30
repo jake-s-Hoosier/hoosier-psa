@@ -49,6 +49,17 @@ const spanOn = (e: ScheduleEntry, day: Date) => {
 const label = (e: ScheduleEntry) =>
   e.kind === "ticket" ? `#${e.ticketId} ${e.ticketSummary ?? ""}` : (e.title ?? "");
 
+/** What is being dragged: a scheduled visit, or a ticket from the unscheduled queue. */
+type Drag = { type: "entry"; id: number } | { type: "ticket"; id: number };
+const DRAG_KEY = "application/x-hoosier-dispatch";
+
+/** The same wall-clock time on another day, so a visit keeps its hour and length across daylight saving. */
+const onDay = (iso: string, from: Date, to: Date) => {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + Math.round((to.getTime() - from.getTime()) / DAY));
+  return d.toISOString();
+};
+
 type Editing =
   | { mode: "new"; day: Date; memberId?: number; ticket?: UnassignedTicket }
   | { mode: "edit"; entry: ScheduleEntry };
@@ -66,6 +77,7 @@ export function DispatchPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [reload, setReload] = useState(0);
+  const [over, setOver] = useState<string | null>(null);
   const canWrite = can("dispatch.write");
   const refresh = useCallback(() => setReload((n) => n + 1), []);
   const days = useMemo(
@@ -118,6 +130,50 @@ export function DispatchPage({
         new Date(e.startsAt).getTime() < end &&
         new Date(e.endsAt).getTime() > start,
     );
+  };
+
+  /** Dropping a visit moves it to that technician and day; dropping a queued ticket schedules it at 8 AM for two hours. */
+  const drop = async (drag: Drag, memberId: number, day: Date) => {
+    setOver(null);
+    try {
+      let conflicts: ScheduleEntry[];
+      if (drag.type === "entry") {
+        const e = board?.entries.find((x) => x.id === drag.id);
+        if (!e) return;
+        const from = new Date(e.startsAt);
+        const fromDay = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+        if (e.memberId === memberId && fromDay.getTime() === day.getTime()) return;
+        conflicts = (
+          await updateScheduleEntry(e.id, {
+            memberId,
+            startsAt: onDay(e.startsAt, fromDay, day),
+            endsAt: onDay(e.endsAt, fromDay, day),
+          })
+        ).conflicts;
+      } else {
+        const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8, 0);
+        conflicts = (
+          await createScheduleEntry({
+            kind: "ticket",
+            ticketId: drag.id,
+            memberId,
+            startsAt: start.toISOString(),
+            endsAt: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
+          })
+        ).conflicts;
+      }
+      saved(conflicts);
+    } catch (err) {
+      setNotice(`Could not move it: ${msg(err)}`);
+    }
+  };
+
+  const readDrag = (ev: React.DragEvent): Drag | null => {
+    try {
+      return JSON.parse(ev.dataTransfer.getData(DRAG_KEY)) as Drag;
+    } catch {
+      return null;
+    }
   };
 
   const saved = (conflicts: ScheduleEntry[]) => {
@@ -175,12 +231,45 @@ export function DispatchPage({
                     <strong>{m.name}</strong>
                   </td>
                   {days.map((d) => (
-                    <td key={d.toISOString()} style={{ verticalAlign: "top" }}>
+                    <td
+                      key={d.toISOString()}
+                      style={{
+                        verticalAlign: "top",
+                        background: over === `${m.id}|${d.getTime()}` ? "#e0f2fe" : undefined,
+                      }}
+                      onDragOver={
+                        canWrite
+                          ? (ev) => {
+                              ev.preventDefault();
+                              if (over !== `${m.id}|${d.getTime()}`)
+                                setOver(`${m.id}|${d.getTime()}`);
+                            }
+                          : undefined
+                      }
+                      onDragLeave={canWrite ? () => setOver(null) : undefined}
+                      onDrop={
+                        canWrite
+                          ? (ev) => {
+                              ev.preventDefault();
+                              const drag = readDrag(ev);
+                              if (drag) void drop(drag, m.id, d);
+                            }
+                          : undefined
+                      }
+                    >
                       {cell(m.id, d).map((e) => (
                         <button
                           type="button"
                           key={e.id}
                           className="btn"
+                          draggable={canWrite}
+                          onDragStart={(ev) => {
+                            ev.dataTransfer.setData(
+                              DRAG_KEY,
+                              JSON.stringify({ type: "entry", id: e.id } satisfies Drag),
+                            );
+                            ev.dataTransfer.effectAllowed = "move";
+                          }}
                           title={`${label(e)}${e.company ? `, ${e.company}` : ""}`}
                           onClick={() => setEditing({ mode: "edit", entry: e })}
                           style={{
@@ -246,7 +335,11 @@ export function DispatchPage({
 
       <div className="card">
         <h3>Unscheduled tickets {board ? `(${board.unassigned.length})` : ""}</h3>
-        <p className="muted small">Open tickets with no upcoming visit, most urgent first.</p>
+        <p className="muted small">
+          Open tickets with no upcoming visit, most urgent first.
+          {canWrite &&
+            " Drag one onto a technician's day to schedule it, or drag a visit to move it."}
+        </p>
         {board && board.unassigned.length === 0 && (
           <div className="state">Everything open is scheduled.</div>
         )}
@@ -254,7 +347,18 @@ export function DispatchPage({
           <table>
             <tbody>
               {board.unassigned.map((t) => (
-                <tr key={t.id}>
+                <tr
+                  key={t.id}
+                  draggable={canWrite}
+                  onDragStart={(ev) => {
+                    ev.dataTransfer.setData(
+                      DRAG_KEY,
+                      JSON.stringify({ type: "ticket", id: t.id } satisfies Drag),
+                    );
+                    ev.dataTransfer.effectAllowed = "move";
+                  }}
+                  style={canWrite ? { cursor: "grab" } : undefined}
+                >
                   <td>
                     <span
                       className="badge"

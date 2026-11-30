@@ -8,11 +8,11 @@
   --color-border: #e3e6eb;
   --color-text: #14181f;
   --color-text-muted: #5b6573;
-  --color-accent: #1d4ed8;
+  --color-accent: #871719; /* Hoosier Red, from the logo concepts */
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: #e8efff;
+  --color-accent-soft: #f7e9ea;
   --color-danger: #b42318;
-  --color-nav-bg: #0f1722;
+  --color-nav-bg: #0b0b0b; /* Hoosier black */
   --color-nav-text: #c7cfdb;
   --color-nav-active: #ffffff;
 
@@ -76,15 +76,16 @@ body {
   background: rgb(255 255 255 / 8%);
 }
 .nav button[aria-current="page"] {
-  background: rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 10%);
   color: var(--color-nav-active);
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 .nav button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 .nav button:focus-visible {
-  outline: 2px solid var(--color-accent-soft);
+  outline: 2px solid #ffffff;
   outline-offset: 1px;
 }
 
