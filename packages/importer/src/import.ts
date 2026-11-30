@@ -3,6 +3,7 @@ import { phoneExtension, toE164 } from "@hoosier/shared";
 import type pg from "pg";
 import { importAgreements } from "./agreements.js";
 import { BILLING_METHODS, clean, num } from "./mappings.js";
+import { importPurchaseOrders } from "./procurement.js";
 import { ImportReport } from "./report.js";
 import { importSalesAndProjects } from "./sales-projects.js";
 
@@ -103,6 +104,7 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
     });
     await importTimeEntries(source, client, report, { members, companies, projectTicketIds });
     await importAgreements(source, client, report, { companies });
+    await importPurchaseOrders(source, client, report, { companies });
     await importScheduleEntries(source, client, report, { members });
     await resetSequences(source, client);
     const reconciliation = await reconcile(source, client);
@@ -1428,6 +1430,8 @@ async function resetSequences(src: pg.Pool, db: pg.PoolClient): Promise<void> {
     phases: string;
     agreements: string;
     additions: string;
+    pos: string;
+    po_lines: string;
   }>(
     `SELECT GREATEST((SELECT COALESCE(max(id), 0) FROM production.service_tickets),
                      (SELECT COALESCE(max(id), 0) FROM production.project_tickets)) AS tickets,
@@ -1436,7 +1440,9 @@ async function resetSequences(src: pg.Pool, db: pg.PoolClient): Promise<void> {
             (SELECT COALESCE(max(id), 0) FROM production.projects) AS projects,
             (SELECT COALESCE(max(phase_id), 0) FROM production.project_phases) AS phases,
             (SELECT COALESCE(max(id), 0) FROM production.agreements) AS agreements,
-            (SELECT COALESCE(max(id), 0) FROM production.agreement_additions) AS additions`,
+            (SELECT COALESCE(max(id), 0) FROM production.agreement_additions) AS additions,
+            (SELECT COALESCE(max(id), 0) FROM production.purchase_orders) AS pos,
+            (SELECT COALESCE(max(id), 0) FROM production.purchase_order_line_items) AS po_lines`,
   );
   const sourceMax: Record<string, number> = {
     "service.ticket": Number(m.rows[0]?.tickets),
@@ -1446,6 +1452,8 @@ async function resetSequences(src: pg.Pool, db: pg.PoolClient): Promise<void> {
     "project.phase": Number(m.rows[0]?.phases),
     "billing.agreement": Number(m.rows[0]?.agreements),
     "billing.agreement_addition": Number(m.rows[0]?.additions),
+    "procurement.purchase_order": Number(m.rows[0]?.pos),
+    "procurement.purchase_order_line": Number(m.rows[0]?.po_lines),
   };
   for (const [table, srcMax] of Object.entries(sourceMax)) {
     await db.query(

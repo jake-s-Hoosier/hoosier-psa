@@ -302,6 +302,32 @@ suite("import (integration)", () => {
         (404, 303, 'Y', 'Ended in CW', 1, 25, 5, 'Billable', false, '2025-03-01', NULL, NULL, 'Inactive', '2025-09-09 08:00'),
         (405, 9999, 'Z', 'Orphan', 1, 1, 0, 'Billable', false, '2025-03-01', NULL, NULL, 'Active', NULL),
         (406, 304, 'W', 'Cancelled line', 1, 10, 0, 'Billable', false, '2025-01-01', NULL, '2025-04-15', 'Active', NULL);
+      CREATE TABLE production.purchase_orders (id int PRIMARY KEY, po_number text, po_date date, vendor_id int,
+        status text, shipping_total numeric, tracking_number text, closed_flag boolean, date_closed date,
+        last_updated timestamp);
+      INSERT INTO production.purchase_orders (id, po_number, po_date, vendor_id, status, shipping_total,
+        tracking_number, closed_flag, date_closed, last_updated) VALUES
+        (900, 'PO100', '2025-03-01', 10, 'Product Ordered', 12.5, '1Z999', false, NULL, '2025-03-02 08:00'),
+        (901, 'PO101', '2025-03-05', 10, 'Product Ordered', NULL, NULL, false, NULL, NULL),
+        (902, 'PO102', '2025-03-06', 10, '>Closed', NULL, NULL, true, '2025-03-20', NULL),
+        (903, 'PO103', '2025-03-07', 10, '>Closed', NULL, NULL, true, '2025-03-21', NULL),
+        (904, 'PO100', '2025-04-01', 10, 'New', NULL, NULL, false, NULL, NULL),
+        (905, 'PO105', '2025-04-02', 999, 'New', NULL, NULL, false, NULL, NULL);
+      CREATE TABLE production.purchase_order_line_items (id int PRIMARY KEY, purchase_order_id int,
+        line_number int, product_id int, description text, quantity numeric, unit_cost numeric,
+        received_quantity numeric, canceled_flag boolean);
+      INSERT INTO production.purchase_order_line_items VALUES
+        (9000, 900, 1, NULL, 'Camera', 4, 100, 1, false),
+        (9001, 900, 2, NULL, 'Cancelled thing', 1, 5, 0, true),
+        (9002, 901, 1, NULL, 'Switch', 2, 50, 2, false),
+        (9003, 902, 1, NULL, 'Cable', 10, 1, 10, false),
+        (9004, 903, 1, NULL, 'Lens', 3, 20, 1, false),
+        (9005, 903, 2, NULL, 'Over received', 1, 5, 4, false);
+      CREATE TABLE production.po_project_mapping (id int PRIMARY KEY, po_id int, project_id int, notes text,
+        created_date timestamp, created_by text, match_method text, confidence_score numeric);
+      INSERT INTO production.po_project_mapping (id, po_id, project_id, match_method, confidence_score) VALUES
+        (1, 900, 100, 'catalog_item_join', 0.4), (2, 900, 101, 'catalog_item_join', 0.9),
+        (3, 902, 9999, 'catalog_item_join', 0.5);
       CREATE TABLE production.project_tickets (id int PRIMARY KEY, project_id int, summary text, status text,
         budget_hours numeric, actual_hours numeric, closed_flag boolean, date_entered date,
         last_updated timestamp, synced_at timestamp);
@@ -808,6 +834,34 @@ suite("import (integration)", () => {
     await expect(
       target.query("UPDATE billing.agreement_addition SET unit_price = 1 WHERE id = 400"),
     ).rejects.toThrow(/not edited in place/);
+  });
+
+  it("imports purchase orders with their status read from what arrived, receipts, and project links", async () => {
+    const { report } = await run();
+    expect(report.counts["purchase orders"]).toMatchObject({ read: 6, written: 5, skipped: 1 });
+    const po = async (id: number) =>
+      (await target.query("SELECT * FROM procurement.purchase_order WHERE id = $1", [id])).rows[0];
+    const p900 = await po(900);
+    expect(p900).toMatchObject({ status: "partial", po_number: "PO100" });
+    expect(Number(p900.shipping_cost)).toBe(12.5);
+    expect(p900.notes).toBe("Tracking: 1Z999");
+    expect(String(p900.project_id)).toBe("101"); // the higher-confidence project
+    expect((await po(901)).status).toBe("received");
+    expect((await po(902)).status).toBe("received");
+    expect((await po(903)).status).toBe("closed"); // closed in CW with goods still missing
+    expect((await po(904)).status).toBe("draft");
+    expect((await po(904)).po_number).toBe("PO100 (CW 904)"); // duplicate number kept apart
+    expect(await po(905)).toBeUndefined(); // vendor not imported
+    expect((await po(902)).project_id).toBeNull(); // mapped project was not imported
+    const lines = await target.query(
+      "SELECT id FROM procurement.purchase_order_line WHERE po_id = 900",
+    );
+    expect(lines.rows).toHaveLength(1); // the canceled line is left out
+    const got = await target.query(
+      `SELECT sum(rl.quantity) AS q FROM procurement.receipt_line rl
+         JOIN procurement.purchase_order_line l ON l.id = rl.po_line_id WHERE l.po_id = 903`,
+    );
+    expect(Number(got.rows[0].q)).toBe(2); // 1 of the lens, the over-received line capped at 1
   });
 
   it("imports project tickets as tickets on a project board and re-points their time entries", async () => {
