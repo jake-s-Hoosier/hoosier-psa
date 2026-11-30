@@ -707,3 +707,67 @@ tfoot td {
   border-radius: 6px;
   font-size: 13px;
 }
+
+/* My day: big tap targets, one column. */
+.myday {
+  max-width: 640px;
+}
+.myday-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.myday-card {
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.myday-card.done {
+  opacity: 0.65;
+}
+.myday-time {
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.myday-title {
+  display: block;
+  font-size: 17px;
+  margin: var(--space-1) 0;
+  color: inherit;
+}
+.myday .btn {
+  min-height: 44px;
+}
+
+/* Phones: the side menu becomes a strip across the top and tables scroll instead of squeezing. */
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  .nav {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    overflow-x: auto;
+    padding: var(--space-2);
+  }
+  .nav h1 {
+    display: none;
+  }
+  .nav button {
+    width: auto;
+    white-space: nowrap;
+    margin: 0;
+  }
+  .nav-user {
+    display: none;
+  }
+  .main {
+    padding: var(--space-3);
+  }
+  .card {
+    overflow-x: auto;
+  }
+}

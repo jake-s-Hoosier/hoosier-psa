@@ -8,6 +8,7 @@ import { CompanyPage } from "./CompanyPage";
 import { DispatchPage } from "./DispatchPage";
 import { LoginPage } from "./LoginPage";
 import { MailPage } from "./MailPage";
+import { MyDayPage } from "./MyDayPage";
 import { OpportunitiesPage } from "./OpportunitiesPage";
 import { ProjectsPage } from "./ProjectsPage";
 import { PurchasingPage } from "./PurchasingPage";
@@ -33,6 +34,7 @@ const NAV = [
   { id: "opportunities", label: "Opportunities", ready: true, perm: "sales.opportunity.read" },
   { id: "tickets", label: "Service tickets", ready: true, perm: "service.ticket.read" },
   { id: "time", label: "Time", ready: true, perm: "timekeeping.time.read_own" },
+  { id: "myday", label: "My day", ready: true, perm: "dispatch.read" },
   { id: "dispatch", label: "Dispatch", ready: true, perm: "dispatch.read" },
   { id: "projects", label: "Projects", ready: true, perm: "project.read" },
   { id: "purchasing", label: "Purchasing", ready: true, perm: "procurement.read" },
@@ -219,6 +221,9 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
             />
           )}
           {page === "reports" && can("reports.read") && <ReportsPage />}
+          {page === "myday" && can("dispatch.read") && (
+            <MyDayPage memberId={me?.member.id ?? null} can={can} />
+          )}
           {page === "dispatch" && can("dispatch.read") && (
             <DispatchPage can={can} lookups={lookups} />
           )}
