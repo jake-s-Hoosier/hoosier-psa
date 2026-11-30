@@ -250,6 +250,17 @@ suite("import (integration)", () => {
         (904, 999, NULL, NULL, 1, NULL, NULL, 1, 1, 'Billable', 100, 'orphan company', '2026-01-09'),
         (905, 10, 7001, 'ProjectTicket', 1, NULL, NULL, 1, 1, 'Billable', 100, 'project work', '2026-01-10');
 
+      CREATE TABLE production.schedule_entries (id int PRIMARY KEY, object_id int, name text, member_id int,
+        type_identifier text, status_name text, date_start timestamp, date_end timestamp, hours numeric,
+        done_flag boolean, acknowledged_flag boolean, meeting_flag boolean, where_name text);
+      INSERT INTO production.schedule_entries VALUES
+        (1, 500, NULL, 1, 'S', 'Firm', '2026-01-05 13:00', '2026-01-05 15:00', 2, true, true, false, NULL),
+        (2, 500, NULL, 2, 'S', 'Firm', '2026-01-06 13:00', '2026-01-06 13:00', 1.5, false, true, false, 'Front door'),
+        (3, 99999, NULL, 1, 'S', 'Firm', '2026-01-07 13:00', '2026-01-07 14:00', 1, false, false, false, NULL),
+        (4, NULL, 'Team huddle', 1, 'C', NULL, now() + interval '1 day', now() + interval '1 day 1 hour', 1, false, false, false, NULL),
+        (5, NULL, 'Old reminder', 1, 'C', NULL, '2019-03-01 14:00', '2019-03-01 15:00', 1, true, false, false, NULL),
+        (6, 500, NULL, NULL, 'S', 'Firm', '2026-01-08 13:00', '2026-01-08 14:00', 1, false, false, false, NULL);
+
       CREATE TABLE production.opportunities (id int PRIMARY KEY, name text, company_id int, stage_id int,
         stage_name text, status_name text, primary_sales_rep_id int, contact_id int, site_id int,
         expected_close_date date, date_became_lead date, closed_date date, last_updated timestamp,
@@ -887,6 +898,32 @@ suite("import (integration)", () => {
       members: await count("SELECT count(*) AS n FROM iam.member"),
       statuses: await count("SELECT count(*) AS n FROM crm.company_status"),
     }).toEqual(before);
+  });
+
+  it("imports schedule entries as UTC, repairs bad lengths, and keeps old calendar clutter out", async () => {
+    const rows = (
+      await target.query(
+        `SELECT legacy_cw_schedule_id AS id, kind, ticket_id, title, status, notes,
+                to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS s,
+                to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS e
+           FROM dispatch.schedule_entry ORDER BY legacy_cw_schedule_id`,
+      )
+    ).rows;
+    expect(rows.map((r) => r.id)).toEqual(["1", "2", "4"]);
+    expect(rows[0]).toMatchObject({
+      kind: "ticket",
+      ticket_id: "500",
+      status: "completed",
+      s: "2026-01-05 13:00",
+      e: "2026-01-05 15:00",
+    });
+    // Zero-length block: length comes from the recorded hours.
+    expect(rows[1]).toMatchObject({
+      status: "confirmed",
+      e: "2026-01-06 14:30",
+      notes: "Where: Front door",
+    });
+    expect(rows[2]).toMatchObject({ kind: "meeting", title: "Team huddle", ticket_id: null });
   });
 
   it("picks up source changes on re-run (nightly refresh)", async () => {

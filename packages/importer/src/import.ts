@@ -97,6 +97,7 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
     });
     await importTimeEntries(source, client, report, { members, companies, projectTicketIds });
     await importAgreements(source, client, report, { companies });
+    await importScheduleEntries(source, client, report, { members });
     await resetSequences(source, client);
     const reconciliation = await reconcile(source, client);
 
@@ -1258,6 +1259,125 @@ async function importTimeEntries(
     "*",
     "role/type are placeholders, status is 'approved', cost rate is the member's current cost; the mirror lacks these",
   );
+}
+
+/** Calendar items that are not ticket work (meetings, reminders) are only brought over from this far back. */
+const SCHEDULE_NON_TICKET_DAYS_BACK = 30;
+
+/**
+ * CW schedule entries become dispatch entries. Ticket visits come over in full (history shows who went where);
+ * other calendar items (type C activities, N) become "meeting" entries but only recent and future ones, since years
+ * of old reminders would only clutter the board. CW times are UTC; they are read as UTC explicitly so the server's
+ * own time zone cannot shift them.
+ */
+async function importScheduleEntries(
+  src: pg.Pool,
+  db: pg.PoolClient,
+  report: ImportReport,
+  ctx: { members: Maps },
+): Promise<void> {
+  const { rows } = await src.query<{
+    id: number;
+    object_id: number | null;
+    name: string | null;
+    member_id: number | null;
+    type_identifier: string | null;
+    status_name: string | null;
+    start: Date | null;
+    end: Date | null;
+    hours: string | null;
+    done_flag: boolean | null;
+    acknowledged_flag: boolean | null;
+    meeting_flag: boolean | null;
+    where_name: string | null;
+  }>(
+    `SELECT id, object_id, name, member_id, type_identifier, status_name,
+            date_start AT TIME ZONE 'UTC' AS start, date_end AT TIME ZONE 'UTC' AS "end",
+            hours, done_flag, acknowledged_flag, meeting_flag, where_name
+       FROM production.schedule_entries ORDER BY id`,
+  );
+  const tickets = new Set(
+    (await db.query<{ id: string }>("SELECT id FROM service.ticket")).rows.map((t) => Number(t.id)),
+  );
+  const cutoff = Date.now() - SCHEDULE_NON_TICKET_DAYS_BACK * 86_400_000;
+  const c = report.count("schedule entries");
+  for (const r of rows) {
+    c.read += 1;
+    const memberId = r.member_id === null ? undefined : ctx.members.members.get(r.member_id);
+    if (!memberId || !r.start) {
+      c.skipped += 1;
+      report.except(
+        "schedule entries",
+        r.id,
+        `skipped: missing ${!memberId ? "member" : "start time"}`,
+      );
+      continue;
+    }
+    const isTicket = r.type_identifier === "S";
+    if (!isTicket && r.start.getTime() < cutoff) {
+      c.skipped += 1;
+      report.tally(
+        "schedule entries",
+        `calendar item older than ${SCHEDULE_NON_TICKET_DAYS_BACK} days not imported`,
+      );
+      continue;
+    }
+    if (isTicket && (r.object_id === null || !tickets.has(r.object_id))) {
+      c.skipped += 1;
+      report.except("schedule entries", r.id, "skipped: its ticket was not imported");
+      continue;
+    }
+    // CW allows empty or backwards blocks; ours need a real length, so use the recorded hours or one hour.
+    let end = r.end;
+    const hours = r.hours === null ? 0 : Number(r.hours);
+    const length = r.start && end ? end.getTime() - r.start.getTime() : 0;
+    if (!end || length <= 0 || length > 7 * 86_400_000) {
+      end = new Date(r.start.getTime() + (hours > 0 && hours <= 24 ? hours : 1) * 3_600_000);
+      report.tally(
+        "schedule entries",
+        "end missing, backwards or over a week; length set from hours (else 1 hour)",
+      );
+    }
+    const kind = isTicket ? "ticket" : "meeting";
+    const title = isTicket
+      ? null
+      : (r.name ?? "").trim().slice(0, 300) ||
+        (r.type_identifier === "N" ? "Note" : "Calendar item");
+    const status = r.done_flag ? "completed" : r.acknowledged_flag ? "confirmed" : "scheduled";
+    await db.query("SAVEPOINT se");
+    try {
+      await db.query(
+        `INSERT INTO dispatch.schedule_entry
+           (kind, ticket_id, member_id, title, starts_at, ends_at, status, notes, legacy_cw_schedule_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         ON CONFLICT (legacy_cw_schedule_id) DO UPDATE
+           SET kind = EXCLUDED.kind, ticket_id = EXCLUDED.ticket_id, member_id = EXCLUDED.member_id,
+               title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
+               status = EXCLUDED.status, notes = EXCLUDED.notes`,
+        [
+          kind,
+          isTicket ? r.object_id : null,
+          memberId,
+          title,
+          r.start,
+          end,
+          status,
+          r.where_name ? `Where: ${r.where_name}` : null,
+          r.id,
+        ],
+      );
+      await db.query("RELEASE SAVEPOINT se");
+      c.written += 1;
+    } catch (e) {
+      await db.query("ROLLBACK TO SAVEPOINT se");
+      c.skipped += 1;
+      report.except(
+        "schedule entries",
+        r.id,
+        `skipped: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
 }
 
 /**
