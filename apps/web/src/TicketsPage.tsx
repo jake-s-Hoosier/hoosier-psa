@@ -1,6 +1,8 @@
 import type { Agreement, Ticket, TicketNote } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { Chip, Chips } from "./Chips";
 import { MoveToCompany } from "./MoveToCompany";
+import { Pill } from "./Pill";
 import { ChargesSection } from "./TicketCharges";
 import { AttachmentsSection, ResourcesSection } from "./TicketFiles";
 import {
@@ -58,6 +60,7 @@ export function TicketsPage({
   const [boardId, setBoardId] = useState<number | undefined>();
   // Project tickets live under their project; they stay out of this list unless asked for.
   const [withProjectTickets, setWithProjectTickets] = useState(false);
+  const [mineOnly, setMineOnly] = useState(false);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [filterLabel, setFilterLabel] = useState<string | null>(null);
@@ -85,7 +88,14 @@ export function TicketsPage({
     setLoad({ state: "loading" });
     const timer = setTimeout(() => {
       listTickets(
-        { q: query, state, boardId, excludeProjectTickets: !withProjectTickets, ...filters },
+        {
+          q: query,
+          state,
+          boardId,
+          excludeProjectTickets: !withProjectTickets,
+          ownerMemberId: mineOnly && memberId ? memberId : undefined,
+          ...filters,
+        },
         controller.signal,
       )
         .then((r) => setLoad({ state: "ready", items: r.items, total: r.total }))
@@ -97,7 +107,7 @@ export function TicketsPage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, state, boardId, withProjectTickets, reload, filterKey]);
+  }, [query, state, boardId, withProjectTickets, mineOnly, memberId, reload, filterKey]);
 
   // The address decides which ticket is open, so links from other screens land on the right one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the address should trigger a fetch
@@ -174,16 +184,17 @@ export function TicketsPage({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <select
-              className="input"
-              aria-label="State"
+            <Chips
+              label="State"
               value={state}
-              onChange={(e) => setState(e.target.value as typeof state)}
-            >
-              <option value="open">Open</option>
-              <option value="closed">Closed</option>
-              <option value="all">All</option>
-            </select>
+              onChange={setState}
+              options={[
+                { value: "open", label: "Open" },
+                { value: "closed", label: "Closed" },
+                { value: "all", label: "All" },
+              ]}
+            />
+            {memberId !== null && <Chip label="Mine" on={mineOnly} onChange={setMineOnly} />}
             <select
               className="input"
               aria-label="Board"
@@ -241,7 +252,7 @@ export function TicketsPage({
                       <Link to={`/companies/${t.companyId}`}>{t.company}</Link>
                     </td>
                     <td>
-                      <span className="badge">{t.status}</span>
+                      <Pill label={t.status} closed={t.isClosed} />
                     </td>
                     <td className="muted">{t.priority}</td>
                   </tr>
@@ -453,7 +464,14 @@ function TicketDetail(props: {
     <aside className="card detail" aria-label={`Ticket ${ticket.id}`}>
       <div className="detail-head">
         <div>
-          <div className="mono muted">#{ticket.id}</div>
+          <div className="detail-badges">
+            <span className="mono muted">#{ticket.id}</span>
+            <Pill label={ticket.status} closed={ticket.isClosed} />
+            <Pill
+              label={`${ticket.priority} priority`}
+              tone={/high|urgent|critical|emergency/i.test(ticket.priority) ? "bad" : "neutral"}
+            />
+          </div>
           <h3>{ticket.summary}</h3>
           <div className="muted">
             <Link to={`/companies/${ticket.companyId}`}>{ticket.company}</Link>
@@ -664,8 +682,12 @@ function TicketDetail(props: {
         <ul className="notes">
           {notes.map((n) => (
             <li key={n.id} className={`note note-${n.kind}`}>
-              <div className="muted">
-                {n.kind} · {new Date(n.createdAt).toLocaleString()}
+              <div className="note-meta muted small">
+                <Pill
+                  label={n.kind}
+                  tone={n.kind === "internal" ? "warn" : n.kind === "resolution" ? "ok" : "neutral"}
+                />{" "}
+                {new Date(n.createdAt).toLocaleString()}
               </div>
               <div className="note-body">{n.body}</div>
             </li>

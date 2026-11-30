@@ -12,7 +12,8 @@ import { msg, usd } from "./common";
 type Tab = "rmr" | "service" | "projects";
 
 const pct = (n: number | null) => (n === null ? "—" : `${n.toFixed(1)}%`);
-const marginStyle = (n: number | null) => (n !== null && n < 0 ? { color: "#b91c1c" } : undefined);
+const marginStyle = (n: number | null) =>
+  n !== null && n < 0 ? { color: "var(--color-danger)" } : undefined;
 
 /** A CSV of the table on screen, so a report can go straight into Excel. */
 function downloadCsv(name: string, header: string[], rows: Array<Array<string | number | null>>) {
@@ -540,7 +541,7 @@ function ProjectsTab() {
                     <td>{r.company}</td>
                     <td>{r.status.replace(/_/g, " ")}</td>
                     <td className="num">{usd(r.invoiced)}</td>
-                    <td className="num" style={over ? { color: "#b91c1c" } : undefined}>
+                    <td className="num" style={over ? { color: "var(--color-danger)" } : undefined}>
                       {Number(r.hours)}
                       {r.budgetHours !== null ? ` / ${Number(r.budgetHours)}` : ""}
                     </td>

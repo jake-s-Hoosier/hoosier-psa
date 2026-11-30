@@ -10,6 +10,7 @@ import type {
   ProjectStatus,
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { Chips } from "./Chips";
 import { MilestonesPanel } from "./OrdersUI";
 import {
   type Lookups,
@@ -129,16 +130,16 @@ function ProjectList({ can }: { can: (key: string) => boolean }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select
-            className="input"
-            aria-label="Show"
+          <Chips
+            label="Show"
             value={state}
-            onChange={(e) => setState(e.target.value as typeof state)}
-          >
-            <option value="active">Active</option>
-            <option value="closed">Closed or canceled</option>
-            <option value="all">All</option>
-          </select>
+            onChange={setState}
+            options={[
+              { value: "active", label: "Active" },
+              { value: "closed", label: "Closed" },
+              { value: "all", label: "All" },
+            ]}
+          />
         </div>
         {error && <div className="state error">{error}</div>}
         {!items && !error && <div className="state">Loading…</div>}

@@ -95,6 +95,8 @@ export class ApiError extends Error {
 
 // Only used when the API runs with AUTH_MODE=dev (local development).
 const DEV_MEMBER_ID = import.meta.env.VITE_DEV_MEMBER_ID ?? "1";
+/** Who the app acts as when the API runs with dev sign-in (no real login): the member id baked into the build. */
+export const devMemberId: number | null = Number(DEV_MEMBER_ID) > 0 ? Number(DEV_MEMBER_ID) : null;
 
 async function request<T>(
   method: string,
@@ -182,10 +184,13 @@ export function listTickets(
     contactId?: number;
     /** Leave project tickets out; they are listed under their project. */
     excludeProjectTickets?: boolean;
+    ownerMemberId?: number;
+    limit?: number;
   },
   signal?: AbortSignal,
 ): Promise<ListResponse<Ticket>> {
-  const params = new URLSearchParams({ limit: "100", state: p.state });
+  const params = new URLSearchParams({ limit: String(p.limit ?? 100), state: p.state });
+  if (p.ownerMemberId) params.set("ownerMemberId", String(p.ownerMemberId));
   if (p.q.trim()) params.set("q", p.q.trim());
   if (p.boardId) params.set("boardId", String(p.boardId));
   if (p.excludeProjectTickets) params.set("projectTickets", "exclude");

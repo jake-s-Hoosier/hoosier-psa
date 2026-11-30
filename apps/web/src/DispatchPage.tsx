@@ -235,7 +235,8 @@ export function DispatchPage({
                       key={d.toISOString()}
                       style={{
                         verticalAlign: "top",
-                        background: over === `${m.id}|${d.getTime()}` ? "#e0f2fe" : undefined,
+                        background:
+                          over === `${m.id}|${d.getTime()}` ? "var(--tone-info-bg)" : undefined,
                       }}
                       onDragOver={
                         canWrite
@@ -279,12 +280,12 @@ export function DispatchPage({
                             marginBottom: 4,
                             padding: "4px 6px",
                             fontSize: 12,
-                            borderColor: clashing.has(e.id) ? "#b91c1c" : undefined,
+                            borderColor: clashing.has(e.id) ? "var(--color-danger)" : undefined,
                             background:
                               e.kind === "time_off"
-                                ? "#f3f4f6"
+                                ? "var(--tone-neutral-bg)"
                                 : e.status === "completed"
-                                  ? "#ecfdf5"
+                                  ? "var(--tone-ok-bg)"
                                   : undefined,
                             opacity: e.status === "completed" ? 0.75 : 1,
                           }}
@@ -292,7 +293,7 @@ export function DispatchPage({
                           <div>
                             {spanOn(e, d)}
                             {clashing.has(e.id) && (
-                              <span style={{ color: "#b91c1c" }}> overlap</span>
+                              <span style={{ color: "var(--color-danger)" }}> overlap</span>
                             )}
                           </div>
                           <div

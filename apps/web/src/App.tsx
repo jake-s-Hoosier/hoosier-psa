@@ -7,6 +7,7 @@ import { Brand, brandForPage } from "./Brand";
 import { CompaniesPage } from "./CompaniesPage";
 import { CompanyPage } from "./CompanyPage";
 import { DispatchPage } from "./DispatchPage";
+import { HomePage } from "./HomePage";
 import { Icon } from "./Icons";
 import { LoginPage } from "./LoginPage";
 import { MailPage } from "./MailPage";
@@ -25,13 +26,16 @@ import {
   type SystemStatus,
   authLogout,
   authMe,
+  devMemberId,
   getLookups,
   getSystemStatus,
   getTimer,
 } from "./api";
 import { navigate, useRoute } from "./router";
+import { useTheme } from "./theme";
 
 const NAV = [
+  { id: "home", label: "Home", ready: true },
   { id: "companies", label: "Companies", ready: true, perm: "crm.company.read" },
   { id: "opportunities", label: "Opportunities", ready: true, perm: "sales.opportunity.read" },
   { id: "tickets", label: "Service tickets", ready: true, perm: "service.ticket.read" },
@@ -148,7 +152,9 @@ export function App() {
 }
 
 function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }) {
+  const memberId = me?.member.id ?? devMemberId;
   const [navCollapsed, toggleNav] = useNavCollapsed();
+  const [theme, toggleTheme] = useTheme();
   // In local dev mode there is no sign-in, so the UI cannot know; it shows everything and the API decides.
   const held = me ? new Set(me.permissions) : null;
   const can = (key: string) => held === null || held.has(key);
@@ -225,6 +231,15 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
           )}
           <button
             type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={navCollapsed ? (theme === "dark" ? "Light mode" : "Dark mode") : undefined}
+          >
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+            <span className="nav-label">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+          </button>
+          <button
+            type="button"
             className="nav-toggle"
             onClick={toggleNav}
             aria-label={navCollapsed ? "Expand menu" : "Collapse menu"}
@@ -240,6 +255,17 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
         <EnvironmentBanner />
         {timer && <TimerBar timer={timer} onStopped={refreshTimer} />}
         <main className="main">
+          {page === "home" && (
+            <HomePage
+              can={can}
+              memberId={memberId}
+              firstName={
+                me?.member.firstName ??
+                lookups?.members.find((m) => m.id === memberId)?.name.split(" ")[0] ??
+                null
+              }
+            />
+          )}
           {page === "companies" && can("crm.company.read") && route.id === null && (
             <CompaniesPage canWrite={can("crm.company.write")} />
           )}
@@ -250,7 +276,7 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
             <TicketsPage
               onTimerChange={refreshTimer}
               can={can}
-              memberId={me?.member.id ?? null}
+              memberId={memberId}
               routeTicketId={route.id}
               filters={filters}
             />
@@ -259,7 +285,7 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
             <TimePage
               can={can}
               lookups={lookups}
-              memberId={me?.member.id ?? null}
+              memberId={memberId}
               onTimerChange={refreshTimer}
             />
           )}
@@ -277,9 +303,7 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
             />
           )}
           {page === "reports" && can("reports.read") && <ReportsPage />}
-          {page === "myday" && can("dispatch.read") && (
-            <MyDayPage memberId={me?.member.id ?? null} can={can} />
-          )}
+          {page === "myday" && can("dispatch.read") && <MyDayPage memberId={memberId} can={can} />}
           {page === "dispatch" && can("dispatch.read") && (
             <DispatchPage can={can} lookups={lookups} />
           )}

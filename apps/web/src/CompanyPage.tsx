@@ -9,6 +9,7 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { CompanyAgreements } from "./AgreementsPage";
+import { Pill } from "./Pill";
 import { NewTicketDialog } from "./TicketsPage";
 import {
   type Lookups,
@@ -73,7 +74,7 @@ export function CompanyPage({
       <div className="page-header">
         <h2>{company.name}</h2>
         <span className="mono muted">{company.identifier}</span>
-        <span className="badge">{company.status}</span>
+        <Pill label={company.status} />
         {company.isLead && <span className="badge">Lead</span>}
         {company.isVendor && <span className="badge">Vendor</span>}
         {canWrite && (
@@ -330,7 +331,10 @@ function CompanyTickets({ companyId, reload }: { companyId: number; reload: numb
                 <td className="muted">{t.site ?? "—"}</td>
                 <td className="muted">{t.contact ?? "—"}</td>
                 <td>
-                  <span className="badge">{t.status}</span>
+                  <Pill
+                    label={t.status}
+                    closed={"isClosed" in t ? Boolean(t.isClosed) : undefined}
+                  />
                 </td>
                 <td className="muted">{t.priority}</td>
               </tr>

@@ -9,6 +9,7 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalRefs } from "./OpportunitiesPage";
+import { Pill } from "./Pill";
 import {
   type MilestoneOwner,
   addMilestone,
@@ -294,7 +295,7 @@ function OrderDialog(props: {
       style={{ width: "min(860px, 94vw)", maxHeight: "90vh", overflow: "auto" }}
     >
       <h3>
-        {order.name} <span className="badge">{STATUS_LABEL[order.status]}</span>
+        {order.name} <Pill label={STATUS_LABEL[order.status] ?? order.status} />
       </h3>
       <p className="muted small">{order.company}</p>
       {error && <div className="state error">{error}</div>}

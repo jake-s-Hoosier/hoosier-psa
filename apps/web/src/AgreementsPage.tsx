@@ -1,5 +1,6 @@
 import type { Agreement, AgreementAddition, AgreementDetail } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { Chips } from "./Chips";
 import {
   type Lookups,
   addAddition,
@@ -117,18 +118,18 @@ export function AgreementsPage(props: {
               onChange={(e) => setQ(e.target.value)}
               aria-label="Search agreements"
             />
-            <select
-              className="input"
+            <Chips
+              label="Status"
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              aria-label="Status"
-            >
-              <option value="active">Active</option>
-              <option value="pending">Pending</option>
-              <option value="expired">Expired</option>
-              <option value="cancelled">Cancelled</option>
-              <option value="all">All</option>
-            </select>
+              onChange={setStatus}
+              options={[
+                { value: "active", label: "Active" },
+                { value: "pending", label: "Pending" },
+                { value: "expired", label: "Expired" },
+                { value: "cancelled", label: "Cancelled" },
+                { value: "all", label: "All" },
+              ]}
+            />
             <select
               className="input"
               value={typeId}

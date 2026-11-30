@@ -9,7 +9,9 @@ import type {
   SalesStage,
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { Chips } from "./Chips";
 import { OrdersPanel } from "./OrdersUI";
+import { Pill } from "./Pill";
 import {
   type Lookups,
   createActivity,
@@ -149,17 +151,17 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select
-            className="input"
-            aria-label="Show"
+          <Chips
+            label="Show"
             value={state}
-            onChange={(e) => setState(e.target.value as typeof state)}
-          >
-            <option value="open">Open</option>
-            <option value="won">Won</option>
-            <option value="lost">Lost</option>
-            <option value="all">All</option>
-          </select>
+            onChange={setState}
+            options={[
+              { value: "open", label: "Open" },
+              { value: "won", label: "Won" },
+              { value: "lost", label: "Lost" },
+              { value: "all", label: "All" },
+            ]}
+          />
           <select
             className="input"
             aria-label="Stage"
@@ -200,7 +202,9 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
                     )}
                   </td>
                   <td>{o.company}</td>
-                  <td>{o.stage}</td>
+                  <td>
+                    <Pill label={o.stage} />
+                  </td>
                   <td>{o.owner ?? "—"}</td>
                   <td>{o.expectedClose ? shortDate(o.expectedClose) : "—"}</td>
                   <td className="num">{o.expectedAmount ? usd(o.expectedAmount) : "—"}</td>

@@ -6,6 +6,7 @@ import type {
   InvoiceLine,
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { Chips } from "./Chips";
 import { CreditMemosTab, InvoiceCredits } from "./CreditUI";
 import { InvoicePayments, PaymentsTab } from "./PaymentsUI";
 import {
@@ -572,18 +573,18 @@ function InvoicesTab(props: { can: (key: string) => boolean; routeId: number | n
             onChange={(e) => setQ(e.target.value)}
             aria-label="Search invoices"
           />
-          <select
-            className="input"
+          <Chips
+            label="Status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            aria-label="Status"
-          >
-            <option value="all">All</option>
-            <option value="draft">Draft</option>
-            <option value="open">Open</option>
-            <option value="paid">Paid</option>
-            <option value="void">Void</option>
-          </select>
+            onChange={setStatus}
+            options={[
+              { value: "all", label: "All" },
+              { value: "draft", label: "Draft" },
+              { value: "open", label: "Open" },
+              { value: "paid", label: "Paid" },
+              { value: "void", label: "Void" },
+            ]}
+          />
         </div>
         {error && <div className="state error">{error}</div>}
         {!items && !error && <div className="state">Loading…</div>}

@@ -1,5 +1,6 @@
 import type { Company } from "@hoosier/shared";
 import { useEffect, useState } from "react";
+import { Pill } from "./Pill";
 import { type Lookups, createCompany, getLookups, listCompanies } from "./api";
 import { msg } from "./common";
 import { Link, navigate } from "./router";
@@ -80,7 +81,7 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
                     <Link to={`/companies/${c.id}`}>{c.name}</Link>
                   </td>
                   <td>
-                    <span className="badge">{c.status}</span>
+                    <Pill label={c.status} />
                   </td>
                   <td className="muted">{c.territory ?? "—"}</td>
                   <td className="muted">{c.phone ?? "—"}</td>
