@@ -302,6 +302,7 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
               route={route}
               canWrite={can("procurement.write")}
               canReceive={can("procurement.receive")}
+              canAudit={can("system.audit.read")}
             />
           )}
           {page === "reports" && can("reports.read") && <ReportsPage />}

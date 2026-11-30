@@ -6,6 +6,8 @@ import type {
   PurchaseOrderStatus,
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
+import { HistoryPanel } from "./HistoryPanel";
 import {
   type PurchaseOrderDetail,
   addPurchaseOrderLine,
@@ -33,7 +35,12 @@ const STATUS_LABEL: Record<PurchaseOrderStatus, string> = {
   canceled: "Canceled",
 };
 
-export function PurchasingPage(props: { route: Route; canWrite: boolean; canReceive: boolean }) {
+export function PurchasingPage(props: {
+  route: Route;
+  canWrite: boolean;
+  canReceive: boolean;
+  canAudit: boolean;
+}) {
   return props.route.id === null ? (
     <PoList canWrite={props.canWrite} />
   ) : (
@@ -42,20 +49,86 @@ export function PurchasingPage(props: { route: Route; canWrite: boolean; canRece
       id={props.route.id}
       canWrite={props.canWrite}
       canReceive={props.canReceive}
+      canAudit={props.canAudit}
     />
   );
 }
+
+const poColumns: Column<PurchaseOrder>[] = [
+  {
+    key: "poNumber",
+    label: "PO",
+    sortKey: "poNumber",
+    required: true,
+    render: (o) => (
+      <a className="link" href={`#/purchasing/${o.id}`}>
+        {o.poNumber}
+      </a>
+    ),
+  },
+  { key: "vendor", label: "Vendor", sortKey: "vendor", render: (o) => o.vendor },
+  {
+    key: "job",
+    label: "Job",
+    sortKey: "project",
+    render: (o) => o.project ?? o.salesOrder ?? (o.ticketId ? `Ticket ${o.ticketId}` : ""),
+  },
+  { key: "status", label: "Status", sortKey: "status", render: (o) => STATUS_LABEL[o.status] },
+  {
+    key: "expectedDate",
+    label: "Expected",
+    sortKey: "expectedDate",
+    render: (o) => (o.expectedDate ? shortDate(o.expectedDate) : ""),
+  },
+  {
+    key: "orderedAt",
+    label: "Ordered",
+    sortKey: "orderedAt",
+    defaultVisible: false,
+    render: (o) => (o.orderedAt ? shortDate(o.orderedAt.slice(0, 10)) : ""),
+  },
+  {
+    key: "vendorReference",
+    label: "Vendor ref",
+    defaultVisible: false,
+    render: (o) => o.vendorReference ?? "",
+  },
+  {
+    key: "total",
+    label: "Total",
+    sortKey: "linesTotal",
+    className: "num",
+    render: (o) => usd(o.total),
+  },
+  {
+    key: "receivedValue",
+    label: "Received",
+    sortKey: "receivedValue",
+    defaultVisible: false,
+    className: "num",
+    render: (o) => usd(o.receivedValue),
+  },
+  {
+    key: "openValue",
+    label: "Still on order",
+    sortKey: "openValue",
+    className: "num",
+    render: (o) => (Number(o.openValue) > 0 ? usd(o.openValue) : ""),
+  },
+];
 
 function PoList(props: { canWrite: boolean }) {
   const [status, setStatus] = useState("open");
   const [items, setItems] = useState<PurchaseOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const view = useTableView("purchase-orders", poColumns);
+  const { sort: sortKey, dir: sortDir } = view.sort;
 
   useEffect(() => {
     const ctl = new AbortController();
     setItems(null);
-    listPurchaseOrders({ status }, ctl.signal)
+    listPurchaseOrders({ status, sort: { sort: sortKey, dir: sortDir } }, ctl.signal)
       .then((r) => {
         setItems(r.items);
         setError(null);
@@ -64,7 +137,7 @@ function PoList(props: { canWrite: boolean }) {
         if (!ctl.signal.aborted) setError(msg(e));
       });
     return () => ctl.abort();
-  }, [status]);
+  }, [status, sortKey, sortDir]);
 
   return (
     <>
@@ -83,6 +156,7 @@ function PoList(props: { canWrite: boolean }) {
               <option value="all">All</option>
             </select>
           </label>
+          <ColumnPicker columns={poColumns} view={view} />
           {props.canWrite && (
             <button type="button" className="btn primary" onClick={() => setCreating(true)}>
               New purchase order
@@ -94,36 +168,7 @@ function PoList(props: { canWrite: boolean }) {
       {!items && !error && <div className="state">Loading…</div>}
       {items && (
         <div className="card">
-          <table>
-            <thead>
-              <tr>
-                <th>PO</th>
-                <th>Vendor</th>
-                <th>Job</th>
-                <th>Status</th>
-                <th>Expected</th>
-                <th className="num">Total</th>
-                <th className="num">Still on order</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <a className="link" href={`#/purchasing/${o.id}`}>
-                      {o.poNumber}
-                    </a>
-                  </td>
-                  <td>{o.vendor}</td>
-                  <td>{o.project ?? o.salesOrder ?? (o.ticketId ? `Ticket ${o.ticketId}` : "")}</td>
-                  <td>{STATUS_LABEL[o.status]}</td>
-                  <td>{o.expectedDate ? shortDate(o.expectedDate) : ""}</td>
-                  <td className="num">{usd(o.total)}</td>
-                  <td className="num">{Number(o.openValue) > 0 ? usd(o.openValue) : ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={poColumns} view={view} rows={items} rowKey={(o) => o.id} />
           {items.length === 0 && <div className="state">No purchase orders here.</div>}
         </div>
       )}
@@ -262,7 +307,12 @@ function NewPoDialog(props: { onClose: () => void; onCreated: (o: PurchaseOrder)
   );
 }
 
-function PoDetail(props: { id: number; canWrite: boolean; canReceive: boolean }) {
+function PoDetail(props: {
+  id: number;
+  canWrite: boolean;
+  canReceive: boolean;
+  canAudit: boolean;
+}) {
   const [data, setData] = useState<PurchaseOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receiving, setReceiving] = useState(false);
@@ -461,6 +511,11 @@ function PoDetail(props: { id: number; canWrite: boolean; canReceive: boolean })
           </div>
         ))}
       </div>
+      {props.canAudit && (
+        <div className="card card-pad">
+          <HistoryPanel entity="purchaseOrder" id={props.id} />
+        </div>
+      )}
       {receiving && (
         <ReceiveDialog
           data={data}
