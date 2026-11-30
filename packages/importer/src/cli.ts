@@ -8,6 +8,8 @@ import { createSourcePool } from "./source.js";
  * The mirror is opened read-only; the target must carry a matching environment marker.
  */
 async function main(): Promise<void> {
+  // Naive mirror timestamps pass through JavaScript dates; UTC keeps them exact (no daylight-saving gaps).
+  process.env.TZ = "UTC";
   const targetUrl = process.env.DATABASE_URL;
   const sourceUrl = process.env.CW_MIRROR_URL;
   const appEnv = process.env.APP_ENV;

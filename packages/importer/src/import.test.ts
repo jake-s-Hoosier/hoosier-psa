@@ -390,8 +390,8 @@ suite("import (integration)", () => {
     expect(t500.sort_order).toBe(2);
     expect(t500.owner_member_id).not.toBeNull();
     expect(t500.billing_method).toBe("actual_rates");
-    // Naive warehouse timestamps are read as Indianapolis local time (EST = UTC-5 in January).
-    expect(new Date(t500.entered_at).toISOString()).toBe("2026-01-05T14:00:00.000Z");
+    // Naive warehouse timestamps are read as UTC (EST = UTC-5 in January).
+    expect(new Date(t500.entered_at).toISOString()).toBe("2026-01-05T09:00:00.000Z");
 
     // Billing methods map; ticket closed before entered keeps its other data and closes at the entered time.
     expect(
@@ -832,8 +832,8 @@ suite("import (integration)", () => {
     });
     expect(Number((await t(7001)).budget_hours)).toBe(8);
     expect((await t(7001)).closed_at).toBeNull();
-    // No entered date in the mirror: last updated (Indianapolis local, EST in January) stands in.
-    expect(new Date((await t(7001)).entered_at).toISOString()).toBe("2026-01-08T14:00:00.000Z");
+    // No entered date in the mirror: last updated (UTC, EST in January) stands in.
+    expect(new Date((await t(7001)).entered_at).toISOString()).toBe("2026-01-08T09:00:00.000Z");
     expect(await t(7002)).toMatchObject({ status: "*CLOSED", is_closed: true });
     expect((await t(7002)).closed_at).not.toBeNull();
     expect(await t(7003)).toBeUndefined(); // project not imported

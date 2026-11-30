@@ -10,6 +10,12 @@ import { importSalesAndProjects } from "./sales-projects.js";
 export const IMPORT_TARGETS: readonly EnvironmentName[] = ["development", "test", "uat", "shadow"];
 
 const OPERATING_TZ = "America/Indiana/Indianapolis";
+/**
+ * The mirror's ticket, note and time-entry timestamps are UTC (tickets are entered mostly between 12:00 and 20:00,
+ * i.e. 8 AM to 4 PM Eastern, and time entries start at 12:00 for an 8 AM job). Schedule entries are the exception:
+ * they hold Eastern wall-clock times. Reading either with the wrong zone shifts everything by 4 or 5 hours.
+ */
+const SOURCE_TZ = "UTC";
 
 export interface ImportOptions {
   source: pg.Pool;
@@ -775,7 +781,7 @@ async function importTicketNotes(
       report.tally("ticket notes", "author not matched to a member; left blank");
     await db.query(
       `INSERT INTO service.ticket_note (ticket_id, kind, body, author_member_id, created_at, legacy_cw_note_id)
-       VALUES ($1,$2,$3,$4,COALESCE(($5::timestamp AT TIME ZONE '${OPERATING_TZ}'), now()),$6)
+       VALUES ($1,$2,$3,$4,COALESCE(($5::timestamp AT TIME ZONE '${SOURCE_TZ}'), now()),$6)
        ON CONFLICT (legacy_cw_note_id) DO UPDATE
          SET kind = EXCLUDED.kind, body = EXCLUDED.body, author_member_id = EXCLUDED.author_member_id,
              created_at = EXCLUDED.created_at`,
@@ -1114,8 +1120,8 @@ async function importTickets(
           contact_id)
        OVERRIDING SYSTEM VALUE
        VALUES ($1::int,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
-               ($12::timestamp AT TIME ZONE '${OPERATING_TZ}'),
-               ($13::timestamp AT TIME ZONE '${OPERATING_TZ}'), $1::int, $14)
+               ($12::timestamp AT TIME ZONE '${SOURCE_TZ}'),
+               ($13::timestamp AT TIME ZONE '${SOURCE_TZ}'), $1::int, $14)
        ON CONFLICT (id) DO UPDATE
          SET summary = EXCLUDED.summary, company_id = EXCLUDED.company_id, board_id = EXCLUDED.board_id,
              status_id = EXCLUDED.status_id, priority_id = EXCLUDED.priority_id, type_id = EXCLUDED.type_id,
@@ -1246,7 +1252,7 @@ async function importTimeEntries(
             notes, status, legacy_cw_time_entry_id)
          OVERRIDING SYSTEM VALUE
          VALUES ($1::int,$2,$3,$4,$5,$6,$7,$8,$9::date,
-                 ($10::timestamp AT TIME ZONE '${OPERATING_TZ}'), ($11::timestamp AT TIME ZONE '${OPERATING_TZ}'),
+                 ($10::timestamp AT TIME ZONE '${SOURCE_TZ}'), ($11::timestamp AT TIME ZONE '${SOURCE_TZ}'),
                  $12,$13,$14,$15,$16,$17,'approved',$1::int)
          ON CONFLICT (id) DO UPDATE
            SET member_id = EXCLUDED.member_id, company_id = EXCLUDED.company_id,

@@ -14,7 +14,9 @@ import {
 } from "./mappings.js";
 import type { ImportReport } from "./report.js";
 
+/** Dates (no time of day) become local midnight; the mirror's timestamps are UTC (see import.ts). */
 const OPERATING_TZ = "America/Indiana/Indianapolis";
+const SOURCE_TZ = "UTC";
 type Id = number;
 
 export interface SalesProjectsContext {
@@ -547,8 +549,8 @@ async function importProjectTickets(
           entered_at, closed_at, legacy_cw_ticket_id)
        OVERRIDING SYSTEM VALUE
        VALUES ($1::int,$2,$3,$4,$5,$6,$7,$8,
-               COALESCE(($9::timestamp AT TIME ZONE '${OPERATING_TZ}'), now()),
-               CASE WHEN $10 THEN COALESCE(($9::timestamp AT TIME ZONE '${OPERATING_TZ}'), now()) END,
+               COALESCE(($9::timestamp AT TIME ZONE '${SOURCE_TZ}'), now()),
+               CASE WHEN $10 THEN COALESCE(($9::timestamp AT TIME ZONE '${SOURCE_TZ}'), now()) END,
                $1::int)
        ON CONFLICT (id) DO UPDATE
          SET summary = EXCLUDED.summary, company_id = EXCLUDED.company_id, board_id = EXCLUDED.board_id,
