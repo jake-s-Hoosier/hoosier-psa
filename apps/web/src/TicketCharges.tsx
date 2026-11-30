@@ -1,5 +1,6 @@
 import type { ProductChoice, TicketCharge } from "@hoosier/shared";
 import { useEffect, useState } from "react";
+import { SortTable } from "./SortTable";
 import { addCharge, deleteCharge, listCharges, searchProducts } from "./api";
 import { msg, usd } from "./common";
 
@@ -90,7 +91,7 @@ export function ChargesSection(props: {
       ) : items.length === 0 ? (
         <div className="state">Nothing charged yet.</div>
       ) : (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Item</th>
@@ -135,7 +136,7 @@ export function ChargesSection(props: {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
       {props.canEdit && (
         <>

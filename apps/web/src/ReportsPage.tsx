@@ -6,6 +6,7 @@ import type {
   RmrReport,
 } from "@hoosier/shared";
 import { type ReactNode, useEffect, useState } from "react";
+import { SortTable } from "./SortTable";
 import { getAgreementServiceReport, getProjectMarginReport, getRmrReport } from "./api";
 import { msg, usd } from "./common";
 
@@ -201,7 +202,7 @@ function RmrTab() {
             </div>
           </div>
           <div className="card">
-            <table>
+            <SortTable>
               <thead>
                 <tr>
                   <th>{groupLabel}</th>
@@ -230,7 +231,7 @@ function RmrTab() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
             {data.groups.length === 0 && (
               <div className="state">No active recurring lines on that date.</div>
             )}
@@ -242,7 +243,7 @@ function RmrTab() {
             </h3>
             {data.flags.length === 0 && <div className="state">Nothing flagged.</div>}
             {data.flags.length > 0 && (
-              <table>
+              <SortTable>
                 <thead>
                   <tr>
                     <th>Why</th>
@@ -275,7 +276,7 @@ function RmrTab() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             )}
           </div>
         </>
@@ -369,7 +370,7 @@ function ServiceTab() {
             {usd(data.totals.recurringCost)}, labor not billed {usd(data.totals.absorbedLaborCost)},
             margin {usd(data.totals.margin)} ({pct(data.totals.marginPct)})
           </div>
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Customer</th>
@@ -406,7 +407,7 @@ function ServiceTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
           {data.rows.length === 0 && (
             <div className="state">No billed agreements or agreement time in this period.</div>
           )}
@@ -508,7 +509,7 @@ function ProjectsTab() {
             {usd(data.totals.margin)} ({pct(data.totals.marginPct)}), unbilled{" "}
             {usd(data.totals.unbilledValue)}
           </div>
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Project</th>
@@ -560,7 +561,7 @@ function ProjectsTab() {
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
           {data.rows.length === 0 && <div className="state">No projects.</div>}
         </div>
       )}

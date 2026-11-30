@@ -14,6 +14,7 @@ import { Chips } from "./Chips";
 import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { HistoryPanel } from "./HistoryPanel";
 import { MilestonesPanel } from "./OrdersUI";
+import { SortTable } from "./SortTable";
 import {
   type Lookups,
   type ProjectTicketRow,
@@ -394,7 +395,7 @@ function ProjectDetail(props: {
 
       <div className="card">
         <h3>Billing</h3>
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Scope</th>
@@ -442,7 +443,7 @@ function ProjectDetail(props: {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {project.billingMethod === "fixed_fee" && (
@@ -474,7 +475,7 @@ function ProjectDetail(props: {
           <div className="state">No phases. Tickets can still be added to the project.</div>
         )}
         {project.phases && project.phases.length > 0 && (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Phase</th>
@@ -512,7 +513,7 @@ function ProjectDetail(props: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
 
@@ -527,7 +528,7 @@ function ProjectDetail(props: {
         </div>
         {tickets.length === 0 && <div className="state">No tickets yet.</div>}
         {tickets.length > 0 && (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Ticket</th>
@@ -552,7 +553,7 @@ function ProjectDetail(props: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
 

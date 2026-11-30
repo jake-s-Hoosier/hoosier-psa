@@ -1,6 +1,7 @@
 import type { Invoice, Payment } from "@hoosier/shared";
 import { paymentMethods } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { SortTable } from "./SortTable";
 import { applyPayment, createPayment, listPayments, unapplyPayment, voidPayment } from "./api";
 import { msg, shortDate, usd } from "./common";
 import { Link } from "./router";
@@ -63,7 +64,7 @@ export function PaymentsTab({ can }: { can: (key: string) => boolean }) {
         </div>
       )}
       {items && items.length > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Received</th>
@@ -114,7 +115,7 @@ export function PaymentsTab({ can }: { can: (key: string) => boolean }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
       {voiding && (
         <VoidPaymentDialog

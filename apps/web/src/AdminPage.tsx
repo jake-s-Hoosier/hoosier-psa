@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SortTable } from "./SortTable";
 import {
   type AdminMember,
   type AdminRole,
@@ -89,7 +90,7 @@ function MembersTab(props: {
   };
   return (
     <div className="card">
-      <table>
+      <SortTable>
         <thead>
           <tr>
             <th>Member</th>
@@ -144,7 +145,7 @@ function MembersTab(props: {
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortTable>
       <p className="muted">
         Logins and temporary passwords are still created with <code>pnpm auth set-password</code>.
         Deactivating a member signs them out everywhere.

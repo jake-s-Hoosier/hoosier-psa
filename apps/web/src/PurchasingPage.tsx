@@ -8,6 +8,7 @@ import type {
 import { useCallback, useEffect, useState } from "react";
 import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { HistoryPanel } from "./HistoryPanel";
+import { SortTable } from "./SortTable";
 import {
   type PurchaseOrderDetail,
   addPurchaseOrderLine,
@@ -441,7 +442,7 @@ function PoDetail(props: {
       </div>
       <div className="card">
         <h3>Items</h3>
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Description</th>
@@ -474,7 +475,7 @@ function PoDetail(props: {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
         {lines.length === 0 && <div className="state">No items yet.</div>}
         {props.canWrite && draft && (
           <AddLine poId={order.id} onAdded={refresh} onError={setError} />
@@ -742,7 +743,7 @@ function ReceiveDialog(props: {
         Packing slip or tracking number
         <input className="input" value={reference} onChange={(e) => setReference(e.target.value)} />
       </label>
-      <table>
+      <SortTable>
         <thead>
           <tr>
             <th>Item</th>
@@ -776,7 +777,7 @@ function ReceiveDialog(props: {
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortTable>
       <div className="field-row end">
         <button type="button" className="btn" onClick={props.onClose}>
           Cancel

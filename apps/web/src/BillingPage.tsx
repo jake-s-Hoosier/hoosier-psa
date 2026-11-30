@@ -11,6 +11,7 @@ import { CreditMemosTab, InvoiceCredits } from "./CreditUI";
 import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { HistoryPanel } from "./HistoryPanel";
 import { InvoicePayments, PaymentsTab } from "./PaymentsUI";
+import { SortTable } from "./SortTable";
 import {
   type RunTarget,
   createBillingRun,
@@ -186,7 +187,7 @@ function RunsTab({ can }: { can: (key: string) => boolean }) {
           <div className="state">No billing runs yet. Start one to see draft invoices.</div>
         )}
         {runs && runs.length > 0 && (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Run</th>
@@ -213,7 +214,7 @@ function RunsTab({ can }: { can: (key: string) => boolean }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
       {selected !== null && (
@@ -344,7 +345,7 @@ function RunPanel(props: {
           </button>
         </div>
       )}
-      <table>
+      <SortTable>
         <thead>
           <tr>
             <th>Customer</th>
@@ -369,7 +370,7 @@ function RunPanel(props: {
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortTable>
     </aside>
   );
 }
@@ -473,7 +474,7 @@ function NewRunDialog(props: { onClose: () => void; onCreated: (r: BillingRun) =
             .
           </p>
           {preview.invoices.length > 0 && (
-            <table>
+            <SortTable>
               <thead>
                 <tr>
                   <th>Customer</th>
@@ -497,7 +498,7 @@ function NewRunDialog(props: { onClose: () => void; onCreated: (r: BillingRun) =
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           )}
           {preview.skipped.length > 0 && (
             <details>
@@ -795,7 +796,7 @@ function InvoicePanel(props: {
           </>
         )}
       </dl>
-      <table>
+      <SortTable>
         <thead>
           <tr>
             <th>Description</th>
@@ -869,7 +870,7 @@ function InvoicePanel(props: {
             {canEdit && <td />}
           </tr>
         </tfoot>
-      </table>
+      </SortTable>
       <InvoicePayments invoice={inv} can={props.can} onChanged={() => changed()} />
       <InvoiceCredits invoice={inv} can={props.can} onChanged={() => changed()} />
       <div className="field-row end">
@@ -1201,7 +1202,7 @@ function EmailDialog(props: { invoice: Invoice; onClose: () => void }) {
         />
       </label>
       {info && info.items.length > 0 && (
-        <table className="table">
+        <SortTable className="table">
           <thead>
             <tr>
               <th>When</th>
@@ -1218,7 +1219,7 @@ function EmailDialog(props: { invoice: Invoice; onClose: () => void }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
       <DialogActions
         onClose={props.onClose}

@@ -1,5 +1,6 @@
 import type { PayPeriod, TimeEntry } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { SortTable } from "./SortTable";
 import {
   type Lookups,
   type PayrollPreview,
@@ -666,7 +667,7 @@ function Approvals({ memberId }: { memberId: number | null }) {
         <div className="state">No time recorded this week.</div>
       )}
       {rows !== null && members.size > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Member</th>
@@ -701,7 +702,7 @@ function Approvals({ memberId }: { memberId: number | null }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
     </div>
   );
@@ -788,7 +789,7 @@ function PayPeriods() {
           <div className="state">No pay periods yet. Create the two periods for a month above.</div>
         )}
         {periods !== null && periods.length > 0 && (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Period</th>
@@ -809,7 +810,7 @@ function PayPeriods() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
       {current && (
@@ -837,7 +838,7 @@ function PayPeriods() {
               {preview.items.length === 0 ? (
                 <div className="state">No submitted time in this period yet.</div>
               ) : (
-                <table>
+                <SortTable>
                   <thead>
                     <tr>
                       <th>Member</th>
@@ -860,7 +861,7 @@ function PayPeriods() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortTable>
               )}
               <div className="field-row end">
                 {current.status === "open" && (

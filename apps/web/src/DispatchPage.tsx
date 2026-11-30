@@ -1,5 +1,6 @@
 import type { ScheduleEntry, UnassignedTicket } from "@hoosier/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SortTable } from "./SortTable";
 import {
   type Lookups,
   createScheduleEntry,
@@ -215,7 +216,7 @@ export function DispatchPage({
       <div className="card" style={{ overflowX: "auto" }}>
         {!board && !error && <div className="state">Loading…</div>}
         {board && (
-          <table style={{ tableLayout: "fixed", minWidth: 900 }}>
+          <SortTable style={{ tableLayout: "fixed", minWidth: 900 }}>
             <thead>
               <tr>
                 <th style={{ width: 130 }}>Technician</th>
@@ -330,7 +331,7 @@ export function DispatchPage({
                 </tr>
               )}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
 

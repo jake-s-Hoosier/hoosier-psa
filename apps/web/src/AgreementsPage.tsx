@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Chips } from "./Chips";
 import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { HistoryPanel } from "./HistoryPanel";
+import { SortTable } from "./SortTable";
 import {
   type Lookups,
   addAddition,
@@ -443,7 +444,7 @@ function AgreementDetailPanel(props: {
       </div>
       {visible.length === 0 && <div className="muted">No recurring lines.</div>}
       {visible.length > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Line</th>
@@ -492,7 +493,7 @@ function AgreementDetailPanel(props: {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
       <p className="muted small">
         A change to price or quantity ends the current line the day before and starts a new one, so

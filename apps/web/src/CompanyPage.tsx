@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CompanyAgreements } from "./AgreementsPage";
 import { HistoryPanel } from "./HistoryPanel";
 import { Pill } from "./Pill";
+import { SortTable } from "./SortTable";
 import { NewTicketDialog } from "./TicketsPage";
 import {
   type Lookups,
@@ -374,7 +375,7 @@ function CompanyTickets({ companyId, reload }: { companyId: number; reload: numb
       {items === null && <div className="muted">Loading…</div>}
       {items?.length === 0 && <div className="muted">No tickets.</div>}
       {items && items.length > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>#</th>
@@ -404,7 +405,7 @@ function CompanyTickets({ companyId, reload }: { companyId: number; reload: numb
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
     </div>
   );
@@ -435,7 +436,7 @@ function CompanyTime({
       {items === null && <div className="muted">Loading…</div>}
       {items?.length === 0 && <div className="muted">No time recorded that you can see.</div>}
       {items && items.length > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Date</th>
@@ -456,7 +457,7 @@ function CompanyTime({
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import type { Company } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { SortTable } from "./SortTable";
 import {
   type InboundMessage,
   type Lookups,
@@ -81,7 +82,7 @@ export function MailPage() {
         ) : boxes.length === 0 ? (
           <div className="state">No mailbox set up yet.</div>
         ) : (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Address</th>
@@ -115,7 +116,7 @@ export function MailPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
         <p className="muted">
           A new mailbox starts switched off. Switching it on reads only mail that arrives from then
@@ -148,7 +149,7 @@ export function MailPage() {
         ) : messages.length === 0 ? (
           <div className="state">Nothing here.</div>
         ) : (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Received</th>
@@ -178,7 +179,7 @@ export function MailPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
     </>

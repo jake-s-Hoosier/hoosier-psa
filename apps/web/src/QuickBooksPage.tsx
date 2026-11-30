@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pill } from "./Pill";
+import { SortTable } from "./SortTable";
 import {
   type QbExport,
   type QbStatus,
@@ -101,7 +102,7 @@ export function QuickBooksPage() {
       {status?.lastCheck && (
         <div className="card pad">
           <h3>Last check ({when(status.lastCheck.finishedAt)})</h3>
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>What</th>
@@ -124,7 +125,7 @@ export function QuickBooksPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
 
@@ -136,7 +137,7 @@ export function QuickBooksPage() {
           </div>
         )}
         {items && items.length > 0 && (
-          <table>
+          <SortTable>
             <thead>
               <tr>
                 <th>Item</th>
@@ -190,7 +191,7 @@ export function QuickBooksPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         )}
       </div>
     </>

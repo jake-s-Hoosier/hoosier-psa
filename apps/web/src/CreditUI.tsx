@@ -1,5 +1,6 @@
 import type { CreditMemo, CreditMemoCreate, Invoice } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
+import { SortTable } from "./SortTable";
 import {
   applyCreditMemo,
   createCreditMemo,
@@ -59,7 +60,7 @@ export function CreditMemosTab({ can }: { can: (key: string) => boolean }) {
         <div className="state">No credit memos here. Issue one from an invoice.</div>
       )}
       {items && items.length > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>No.</th>
@@ -120,7 +121,7 @@ export function CreditMemosTab({ can }: { can: (key: string) => boolean }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
       {voiding && (
         <VoidCreditDialog
@@ -408,7 +409,7 @@ function IssueCreditDialog(props: { invoice: Invoice; onClose: () => void; onSav
     >
       <h3>Issue credit memo · Invoice #{inv.invoiceNumber}</h3>
       {error && <div className="state error">{error}</div>}
-      <table>
+      <SortTable>
         <thead>
           <tr>
             <th />
@@ -451,7 +452,7 @@ function IssueCreditDialog(props: { invoice: Invoice; onClose: () => void; onSav
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortTable>
       <div className="field-row">
         <label>
           Or another credit

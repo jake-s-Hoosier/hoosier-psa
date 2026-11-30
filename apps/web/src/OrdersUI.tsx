@@ -10,6 +10,7 @@ import type {
 import { useCallback, useEffect, useState } from "react";
 import { ExternalRefs } from "./OpportunitiesPage";
 import { Pill } from "./Pill";
+import { SortTable } from "./SortTable";
 import {
   type MilestoneOwner,
   addMilestone,
@@ -472,7 +473,7 @@ function LineEditor(props: {
   return (
     <>
       {props.lines.length > 0 && (
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th>Type</th>
@@ -507,7 +508,7 @@ function LineEditor(props: {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
       {props.canEdit && (
         <div className="field-row">
