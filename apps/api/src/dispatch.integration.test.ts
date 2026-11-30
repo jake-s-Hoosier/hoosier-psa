@@ -291,4 +291,38 @@ suite("dispatch (integration)", () => {
         .statusCode,
     ).toBe(403);
   });
+
+  it("technicians can mark their own visit done, and nothing else", async () => {
+    const t = await ticket();
+    const mine = (
+      await call("POST", "/api/v1/dispatch/entries", {
+        ticketId: t.id,
+        memberId: tech,
+        startsAt: T(8, 9),
+        endsAt: T(10, 9),
+      })
+    ).json().entry.id;
+    const t2 = await ticket();
+    const bosses = (
+      await call("POST", "/api/v1/dispatch/entries", {
+        ticketId: t2.id,
+        memberId: manager,
+        startsAt: T(8, 9),
+        endsAt: T(10, 9),
+      })
+    ).json().entry.id;
+    const patch = (id: number, body: object) =>
+      call("PATCH", `/api/v1/dispatch/entries/${id}`, body, tech);
+    const done = await patch(mine, { status: "completed" });
+    expect(done.statusCode).toBe(200);
+    expect(done.json().entry.status).toBe("completed");
+    expect((await patch(mine, { status: "canceled" })).statusCode).toBe(403);
+    expect((await patch(mine, { startsAt: T(9, 9), endsAt: T(11, 9) })).statusCode).toBe(403);
+    expect((await patch(mine, { status: "completed", memberId: manager })).statusCode).toBe(403);
+    expect((await patch(bosses, { status: "completed" })).statusCode).toBe(403);
+    expect(
+      (await call("PATCH", `/api/v1/dispatch/entries/${bosses}`, { status: "confirmed" }, sales))
+        .statusCode,
+    ).toBe(403);
+  });
 });

@@ -102,7 +102,7 @@ export function MyDayPage({
           {e.company && <div className="muted">{e.company}</div>}
           {e.site && <div className="muted">{e.site}</div>}
           {e.notes && <div className="small">{e.notes}</div>}
-          {can("dispatch.write") && e.kind === "ticket" && (
+          {(can("dispatch.write") || can("dispatch.update_own")) && e.kind === "ticket" && (
             <div className="field-row">
               {e.status === "completed" ? (
                 <button type="button" className="btn" onClick={() => setStatus(e, "scheduled")}>

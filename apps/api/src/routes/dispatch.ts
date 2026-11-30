@@ -222,49 +222,70 @@ export const dispatchRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(201).send(out);
   });
 
-  app.patch("/entries/:id", { config: { perm: "dispatch.write" } }, async (req) => {
-    const { id } = params.parse(req.params);
-    const body = scheduleEntryUpdateSchema.parse(req.body);
-    return withActor(app.pool, req.memberId as number, async (client) => {
-      await client.query("SELECT 1 FROM dispatch.schedule_entry WHERE id = $1 FOR UPDATE", [id]);
-      const cur = await loadEntry(client, id);
-      if (body.title !== undefined && cur.kind === "ticket")
-        throw new HttpError(422, "Not editable", "A ticket visit takes its title from the ticket");
-      if (body.memberId !== undefined) await checkMember(client, body.memberId);
-      const startsAt = body.startsAt ?? cur.startsAt;
-      const endsAt = body.endsAt ?? cur.endsAt;
-      if (new Date(endsAt) <= new Date(startsAt))
-        throw new HttpError(422, "Invalid time", "The end must be after the start");
-      const cols: Record<string, string> = {
-        memberId: "member_id",
-        title: "title",
-        startsAt: "starts_at",
-        endsAt: "ends_at",
-        status: "status",
-        notes: "notes",
-      };
-      const sets: string[] = [];
-      const values: unknown[] = [];
-      for (const [key, col] of Object.entries(cols)) {
-        const v = (body as Record<string, unknown>)[key];
-        if (v === undefined) continue;
-        values.push(v);
-        sets.push(`${col} = $${values.length}`);
+  app.patch(
+    "/entries/:id",
+    { config: { perm: ["dispatch.write", "dispatch.update_own"] } },
+    async (req) => {
+      const { id } = params.parse(req.params);
+      const body = scheduleEntryUpdateSchema.parse(req.body);
+      const onlyOwn = !req.permissions.has("dispatch.write");
+      if (onlyOwn) {
+        // Without write access a person may only mark their own visit scheduled, confirmed or completed.
+        const keys = Object.keys(body);
+        if (keys.length !== 1 || keys[0] !== "status" || body.status === "canceled")
+          throw new HttpError(
+            403,
+            "Forbidden",
+            "You can only mark your own visits confirmed or completed",
+          );
       }
-      values.push(id);
-      await client.query(
-        `UPDATE dispatch.schedule_entry SET ${sets.join(", ")} WHERE id = $${values.length}`,
-        values,
-      );
-      const entry = await loadEntry(client, id);
-      if (entry.ticketId && body.memberId !== undefined)
-        await addResource(client, entry.ticketId, entry.memberId);
-      return {
-        entry,
-        conflicts: entry.status === "canceled" ? [] : await conflictsFor(client, entry),
-      };
-    });
-  });
+      return withActor(app.pool, req.memberId as number, async (client) => {
+        await client.query("SELECT 1 FROM dispatch.schedule_entry WHERE id = $1 FOR UPDATE", [id]);
+        const cur = await loadEntry(client, id);
+        if (onlyOwn && cur.memberId !== req.memberId)
+          throw new HttpError(403, "Forbidden", "You can only update your own visits");
+        if (body.title !== undefined && cur.kind === "ticket")
+          throw new HttpError(
+            422,
+            "Not editable",
+            "A ticket visit takes its title from the ticket",
+          );
+        if (body.memberId !== undefined) await checkMember(client, body.memberId);
+        const startsAt = body.startsAt ?? cur.startsAt;
+        const endsAt = body.endsAt ?? cur.endsAt;
+        if (new Date(endsAt) <= new Date(startsAt))
+          throw new HttpError(422, "Invalid time", "The end must be after the start");
+        const cols: Record<string, string> = {
+          memberId: "member_id",
+          title: "title",
+          startsAt: "starts_at",
+          endsAt: "ends_at",
+          status: "status",
+          notes: "notes",
+        };
+        const sets: string[] = [];
+        const values: unknown[] = [];
+        for (const [key, col] of Object.entries(cols)) {
+          const v = (body as Record<string, unknown>)[key];
+          if (v === undefined) continue;
+          values.push(v);
+          sets.push(`${col} = $${values.length}`);
+        }
+        values.push(id);
+        await client.query(
+          `UPDATE dispatch.schedule_entry SET ${sets.join(", ")} WHERE id = $${values.length}`,
+          values,
+        );
+        const entry = await loadEntry(client, id);
+        if (entry.ticketId && body.memberId !== undefined)
+          await addResource(client, entry.ticketId, entry.memberId);
+        return {
+          entry,
+          conflicts: entry.status === "canceled" ? [] : await conflictsFor(client, entry),
+        };
+      });
+    },
+  );
 
   app.delete("/entries/:id", { config: { perm: "dispatch.write" } }, async (req, reply) => {
     const { id } = params.parse(req.params);
