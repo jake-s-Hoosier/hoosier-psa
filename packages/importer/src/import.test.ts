@@ -900,12 +900,12 @@ suite("import (integration)", () => {
     }).toEqual(before);
   });
 
-  it("imports schedule entries as UTC, repairs bad lengths, and keeps old calendar clutter out", async () => {
+  it("imports schedule entries as Eastern wall-clock times, repairs bad lengths, and keeps old calendar clutter out", async () => {
     const rows = (
       await target.query(
         `SELECT legacy_cw_schedule_id AS id, kind, ticket_id, title, status, notes,
-                to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS s,
-                to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS e
+                to_char(starts_at AT TIME ZONE 'America/New_York', 'YYYY-MM-DD HH24:MI') AS s,
+                to_char(ends_at AT TIME ZONE 'America/New_York', 'YYYY-MM-DD HH24:MI') AS e
            FROM dispatch.schedule_entry ORDER BY legacy_cw_schedule_id`,
       )
     ).rows;

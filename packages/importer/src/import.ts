@@ -1267,8 +1267,8 @@ const SCHEDULE_NON_TICKET_DAYS_BACK = 30;
 /**
  * CW schedule entries become dispatch entries. Ticket visits come over in full (history shows who went where);
  * other calendar items (type C activities, N) become "meeting" entries but only recent and future ones, since years
- * of old reminders would only clutter the board. CW times are UTC; they are read as UTC explicitly so the server's
- * own time zone cannot shift them.
+ * of old reminders would only clutter the board. The mirror holds these as Eastern wall-clock times (visits cluster at 8 and 9 AM),
+ * so they are read as America/New_York explicitly and the server's own time zone cannot shift them.
  */
 async function importScheduleEntries(
   src: pg.Pool,
@@ -1292,7 +1292,7 @@ async function importScheduleEntries(
     where_name: string | null;
   }>(
     `SELECT id, object_id, name, member_id, type_identifier, status_name,
-            date_start AT TIME ZONE 'UTC' AS start, date_end AT TIME ZONE 'UTC' AS "end",
+            date_start AT TIME ZONE 'America/New_York' AS start, date_end AT TIME ZONE 'America/New_York' AS "end",
             hours, done_flag, acknowledged_flag, meeting_flag, where_name
        FROM production.schedule_entries ORDER BY id`,
   );
