@@ -4,6 +4,7 @@ import { syncPermissions } from "./auth/permissions.js";
 import { loadConfig } from "./config.js";
 import { GraphMailSource } from "./mail/graph.js";
 import { startPoller } from "./mail/poller.js";
+import { GraphMailSender } from "./mail/send.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -37,7 +38,29 @@ async function main(): Promise<void> {
     if (synced.added || synced.removed) console.log("permissions synced", synced);
   }
 
-  const app = buildApp({ pool, config });
+  // Invoice emails are only really sent from production with integrations on; everywhere else they are previews.
+  const canSend =
+    config.APP_ENV === "production" &&
+    config.INTEGRATIONS_ENABLED &&
+    config.MAIL_SEND_FROM &&
+    config.GRAPH_TENANT_ID &&
+    config.GRAPH_CLIENT_ID &&
+    config.GRAPH_CLIENT_SECRET;
+  const app = buildApp({
+    pool,
+    config,
+    invoiceMail: {
+      sender: canSend
+        ? new GraphMailSender({
+            tenantId: config.GRAPH_TENANT_ID as string,
+            clientId: config.GRAPH_CLIENT_ID as string,
+            clientSecret: config.GRAPH_CLIENT_SECRET as string,
+          })
+        : undefined,
+      from: config.MAIL_SEND_FROM,
+      redirectTo: config.MAIL_SEND_REDIRECT_TO,
+    },
+  });
   app.log.info(
     {
       environment: config.APP_ENV,

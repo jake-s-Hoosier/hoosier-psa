@@ -17,6 +17,7 @@ import {
 } from "./auth/session.js";
 import type { Config } from "./config.js";
 import { HttpError, errorHandler } from "./errors.js";
+import type { MailSender } from "./mail/send.js";
 import { adminRoutes } from "./routes/admin.js";
 import { agreementRoutes } from "./routes/agreements.js";
 import { authRoutes } from "./routes/auth.js";
@@ -49,6 +50,8 @@ declare module "fastify" {
   }
   interface FastifyInstance {
     pool: Pool;
+    /** How invoice emails leave: with a sender they are really sent (production only), without they are previews. */
+    invoiceMail: InvoiceMailSettings;
     routeTable: Array<{ method: string; url: string; perm: RoutePermission | undefined }>;
   }
   interface FastifyContextConfig {
@@ -57,8 +60,17 @@ declare module "fastify" {
   }
 }
 
+export interface InvoiceMailSettings {
+  sender?: MailSender | undefined;
+  /** The billing mailbox. */
+  from?: string | undefined;
+  /** Test redirect: every invoice email goes here instead of the customer. */
+  redirectTo?: string | undefined;
+}
+
 export interface AppDeps {
   pool: Pool;
+  invoiceMail?: InvoiceMailSettings;
   config: Pick<Config, "AUTH_MODE" | "LOG_LEVEL" | "APP_ENV" | "DB_WRITE_MODE"> & {
     AUTH_SECRET?: string | undefined;
   };
@@ -73,13 +85,14 @@ const SIGN_IN_PATH = /^\/api\/v1\/auth\//;
 /** Writes that are allowed even in read-only mode because they change no business data. */
 const READ_ONLY_EXEMPT = /^\/api\/v1\/auth\/(login|logout|mfa\/verify)(\?|$)/;
 
-export function buildApp({ pool, config }: AppDeps): FastifyInstance {
+export function buildApp({ pool, config, invoiceMail }: AppDeps): FastifyInstance {
   const app = Fastify({
     logger: config.LOG_LEVEL === "silent" ? false : { level: config.LOG_LEVEL },
     trustProxy: true, // behind the Cloudflare tunnel
   });
 
   app.decorate("pool", pool);
+  app.decorate("invoiceMail", invoiceMail ?? {});
   app.decorateRequest("memberId", null);
   app.decorateRequest("authStage", null);
   app.decorateRequest("authMfa", false);

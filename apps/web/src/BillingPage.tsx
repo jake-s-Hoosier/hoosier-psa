@@ -1,4 +1,10 @@
-import type { BillingRun, BillingRunPreview, Invoice, InvoiceLine } from "@hoosier/shared";
+import type {
+  BillingRun,
+  BillingRunPreview,
+  Invoice,
+  InvoiceEmailList,
+  InvoiceLine,
+} from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { CreditMemosTab, InvoiceCredits } from "./CreditUI";
 import { InvoicePayments, PaymentsTab } from "./PaymentsUI";
@@ -8,9 +14,11 @@ import {
   deleteInvoice,
   deleteInvoiceLine,
   discardBillingRun,
+  emailInvoice,
   getBillingRun,
   getInvoice,
   listBillingRuns,
+  listInvoiceEmails,
   listInvoices,
   openInvoicePdf,
   postBillingRun,
@@ -631,7 +639,11 @@ function InvoicePanel(props: {
   const [inv, setInv] = useState<Invoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
-    { kind: "line"; line: InvoiceLine } | { kind: "header" } | { kind: "void" } | null
+    | { kind: "line"; line: InvoiceLine }
+    | { kind: "header" }
+    | { kind: "void" }
+    | { kind: "email" }
+    | null
   >(null);
 
   const load = useCallback(() => {
@@ -826,6 +838,11 @@ function InvoicePanel(props: {
         >
           {inv.status === "draft" ? "Preview PDF" : "Open PDF"}
         </button>
+        {inv.status !== "draft" && inv.status !== "void" && props.can("billing.invoice.send") && (
+          <button type="button" className="btn" onClick={() => setDialog({ kind: "email" })}>
+            Email invoice
+          </button>
+        )}
         {inv.status !== "draft" && inv.status !== "void" && props.can("billing.invoice.post") && (
           <button type="button" className="btn" onClick={() => setDialog({ kind: "void" })}>
             Void invoice
@@ -843,6 +860,7 @@ function InvoicePanel(props: {
       {dialog?.kind === "header" && (
         <HeaderDialog invoice={inv} onClose={() => setDialog(null)} onSaved={changed} />
       )}
+      {dialog?.kind === "email" && <EmailDialog invoice={inv} onClose={() => setDialog(null)} />}
       {dialog?.kind === "void" && (
         <VoidDialog invoice={inv} onClose={() => setDialog(null)} onSaved={changed} />
       )}
@@ -1036,6 +1054,101 @@ function HeaderDialog(props: {
             }),
           )
         }
+      />
+    </dialog>
+  );
+}
+
+const MODE_NOTE = {
+  preview:
+    "Email sending is not switched on here. Sending records a preview of the message and nothing leaves the building.",
+  redirect: "Test mode: the message goes to the test address, not to the customer.",
+  live: "The invoice PDF is attached and the message is sent from the billing mailbox.",
+} as const;
+
+function EmailDialog(props: { invoice: Invoice; onClose: () => void }) {
+  const [info, setInfo] = useState<InvoiceEmailList | null>(null);
+  const [to, setTo] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = props.invoice.id;
+  const reload = useCallback(
+    () =>
+      listInvoiceEmails(id)
+        .then((r) => {
+          setInfo(r);
+          setTo((t) => t || r.defaultTo.join(", "));
+        })
+        .catch((e) => setError(msg(e))),
+    [id],
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const list = to
+        .split(/[;,\s]+/)
+        .map((a) => a.trim())
+        .filter(Boolean);
+      await emailInvoice(id, {
+        to: list.length ? list : undefined,
+        message: note.trim() || undefined,
+      });
+      setNote("");
+    } catch (e) {
+      setError(msg(e));
+    }
+    setBusy(false);
+    await reload();
+  };
+  return (
+    <dialog open className="dialog" aria-label="Email invoice">
+      <h3>Email invoice {number(props.invoice)}</h3>
+      {error && <div className="state error">{error}</div>}
+      {info && <p className="muted small">{MODE_NOTE[info.mode]}</p>}
+      <label>
+        To (separate several with commas)
+        <input className="input" value={to} onChange={(e) => setTo(e.target.value)} />
+      </label>
+      <label>
+        Note above the standard message (optional)
+        <textarea
+          className="input"
+          rows={3}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      {info && info.items.length > 0 && (
+        <table className="table">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>To</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {info.items.map((m) => (
+              <tr key={m.id}>
+                <td>{shortDate(m.createdAt)}</td>
+                <td>{m.redirectedTo ? `${m.redirectedTo} (test)` : m.to.join(", ")}</td>
+                <td>{m.status === "failed" ? `Failed: ${m.error ?? ""}` : m.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <DialogActions
+        onClose={props.onClose}
+        busy={busy}
+        label={info?.mode === "preview" ? "Record preview" : "Send"}
+        valid={to.trim().length > 0}
+        onSave={() => void send()}
       />
     </dialog>
   );

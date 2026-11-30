@@ -410,4 +410,77 @@ suite("billing runs and invoices (integration)", () => {
     expect(unlinked.problems[0]).toContain("not linked");
     expect(a.id).toBeGreaterThan(0);
   });
+
+  it("emails a posted invoice: preview by default, real send only through an injected sender", async () => {
+    await pool.query("UPDATE crm.company SET invoice_email = 'ap@acme.test' WHERE id = $1", [acme]);
+    const made = await run("2027-09");
+    const draft = (await call("GET", `/api/v1/billing/runs/${made.json().id}`)).json().invoices[0];
+    const early = await call("POST", `/api/v1/billing/invoices/${draft.id}/email`, {});
+    expect(early.statusCode).toBe(422); // still a draft
+    await call("POST", `/api/v1/billing/runs/${made.json().id}/post`);
+
+    // No sender configured: only a preview row, nothing sent.
+    const prev = await call("POST", `/api/v1/billing/invoices/${draft.id}/email`, {
+      message: "Thanks!",
+    });
+    expect(prev.statusCode).toBe(201);
+    expect(prev.json()).toMatchObject({ status: "previewed", to: ["ap@acme.test"], sentAt: null });
+    expect(prev.json().body).toContain("Thanks!");
+    const list = (await call("GET", `/api/v1/billing/invoices/${draft.id}/emails`)).json();
+    expect(list.mode).toBe("preview");
+    expect(list.defaultTo).toEqual(["ap@acme.test"]);
+    expect(list.items).toHaveLength(1);
+    expect(
+      (await call("POST", `/api/v1/billing/invoices/${draft.id}/email`, { to: ["nope"] }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await call("POST", `/api/v1/billing/invoices/${draft.id}/email`, {}, tech)).statusCode,
+    ).toBe(403);
+
+    // With a sender: sent with the PDF attached; a redirect swaps the recipient; failures are recorded.
+    const sent: Array<{
+      to: string[];
+      subject: string;
+      attachments: { name: string; bytes: Buffer }[];
+    }> = [];
+    let fail = false;
+    const live = buildApp({
+      pool,
+      config: {
+        AUTH_MODE: "dev",
+        LOG_LEVEL: "silent",
+        APP_ENV: "test",
+        DB_WRITE_MODE: "read_write",
+      },
+      invoiceMail: {
+        from: "billing@hoosier.test",
+        redirectTo: "test@hoosier.test",
+        sender: {
+          async send(m) {
+            if (fail) throw new Error("boom");
+            sent.push(m);
+          },
+        },
+      },
+    });
+    const go = (payload: object) =>
+      live.inject({
+        method: "POST",
+        url: `/api/v1/billing/invoices/${draft.id}/email`,
+        headers: { "x-dev-member-id": String(boss) },
+        payload,
+      });
+    const ok = await go({});
+    expect(ok.json()).toMatchObject({ status: "sent", redirectedTo: "test@hoosier.test" });
+    expect(sent[0]?.to).toEqual(["test@hoosier.test"]);
+    expect(sent[0]?.subject).toContain("[TEST for ap@acme.test]");
+    expect(sent[0]?.attachments[0]?.bytes.subarray(0, 4).toString()).toBe("%PDF");
+    fail = true;
+    const bad = await go({});
+    expect(bad.statusCode).toBe(502);
+    const rows = (await call("GET", `/api/v1/billing/invoices/${draft.id}/emails`)).json().items;
+    expect(rows.map((r: { status: string }) => r.status)).toEqual(["failed", "sent", "previewed"]);
+    await live.close();
+  });
 });

@@ -25,6 +25,9 @@ import type {
   ExternalRef,
   ExternalRefCreate,
   Invoice,
+  InvoiceEmail,
+  InvoiceEmailInput,
+  InvoiceEmailList,
   InvoiceLineUpdate,
   InvoiceUpdate,
   MilestoneInput,
@@ -689,6 +692,11 @@ export const unapplyPayment = (id: number, applicationId: number) =>
   request<Payment>("DELETE", `/api/v1/payments/${id}/applications/${applicationId}`);
 export const voidPayment = (id: number, reason: string) =>
   request<Payment>("POST", `/api/v1/payments/${id}/void`, { reason });
+
+export const listInvoiceEmails = (id: number, signal?: AbortSignal) =>
+  request<InvoiceEmailList>("GET", `/api/v1/billing/invoices/${id}/emails`, undefined, signal);
+export const emailInvoice = (id: number, body: InvoiceEmailInput) =>
+  request<InvoiceEmail>("POST", `/api/v1/billing/invoices/${id}/email`, body);
 
 /** Fetches the invoice PDF with the same headers as every other call, then opens it in a new tab. */
 export async function openInvoicePdf(id: number): Promise<void> {

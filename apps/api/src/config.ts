@@ -44,6 +44,13 @@ const envSchema = z.object({
   GRAPH_TENANT_ID: z.string().min(1).optional(),
   GRAPH_CLIENT_ID: z.string().min(1).optional(),
   GRAPH_CLIENT_SECRET: z.string().min(1).optional(),
+  /**
+   * Invoice emailing. The mailbox invoices are sent from (needs Mail.Send for the Entra app). Real sending also
+   * needs APP_ENV=production and INTEGRATIONS_ENABLED; everywhere else an email is only recorded as a preview.
+   */
+  MAIL_SEND_FROM: z.string().email().optional(),
+  /** While set, every invoice email goes to this address instead of the customer (use it for the first live tests). */
+  MAIL_SEND_REDIRECT_TO: z.string().email().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

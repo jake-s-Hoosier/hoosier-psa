@@ -3,6 +3,9 @@ import {
   type BillingRun,
   type BillingRunPreview,
   type Invoice,
+  type InvoiceEmail,
+  type InvoiceEmailList,
+  type InvoiceEmailMode,
   type InvoiceLine,
   type ProjectBillingMode,
   type SkippedItem,
@@ -12,6 +15,7 @@ import {
   dec,
   dueDate,
   idSchema,
+  invoiceEmailSchema,
   invoiceLineUpdateSchema,
   invoiceListQuerySchema,
   invoiceTotals,
@@ -28,6 +32,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
 import { renderInvoicePdf } from "../invoice-pdf.js";
+import type { MailSender } from "../mail/send.js";
 import { sellerFromEnv } from "../seller.js";
 
 const OPERATING_TZ = "America/Indiana/Indianapolis";
@@ -1058,6 +1063,96 @@ async function releaseEntries(
 
 // ---- Routes ----
 
+/** The invoice as a PDF, with the file name it should carry. Shared by the download and the email. */
+export async function buildInvoicePdf(
+  pool: pg.Pool,
+  id: number,
+): Promise<{ pdf: Buffer; name: string; invoice: Invoice }> {
+  const inv = await loadInvoice(pool, id);
+  const site = await pool.query<{
+    address_line1: string | null;
+    address_line2: string | null;
+    city: string | null;
+    state: string | null;
+    postal_code: string | null;
+  }>(
+    `SELECT address_line1, address_line2, city, state, postal_code
+       FROM crm.site WHERE company_id = $1 AND deleted_at IS NULL
+      ORDER BY is_billing DESC, is_default_service DESC, id LIMIT 1`,
+    [inv.companyId],
+  );
+  const a = site.rows[0];
+  const cityLine = [a?.city, [a?.state, a?.postal_code].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(", ");
+  const pays = await pool.query<{
+    received_on: string;
+    method: string;
+    reference: string | null;
+    amount: string;
+  }>(
+    `SELECT to_char(p.received_on, 'YYYY-MM-DD') AS received_on, p.method, p.reference, a.amount
+       FROM payments.payment_application a JOIN payments.payment p ON p.id = a.payment_id
+      WHERE a.invoice_id = $1 AND p.status = 'posted' ORDER BY p.received_on, a.id`,
+    [id],
+  );
+  const credits = await pool.query<{
+    memo_date: string;
+    memo_number: string;
+    amount: string;
+  }>(
+    `SELECT to_char(m.memo_date, 'YYYY-MM-DD') AS memo_date, m.memo_number, c.amount
+       FROM billing.credit_application c JOIN billing.credit_memo m ON m.id = c.credit_memo_id
+      WHERE c.invoice_id = $1 AND m.status = 'posted' ORDER BY m.memo_date, c.id`,
+    [id],
+  );
+  const received = [
+    ...pays.rows.map((p) => ({
+      date: p.received_on,
+      label: `${p.method}${p.reference ? ` ${p.reference}` : ""}`,
+      amount: p.amount,
+    })),
+    ...credits.rows.map((c) => ({
+      date: c.memo_date,
+      label: `credit memo ${c.memo_number}`,
+      amount: c.amount,
+    })),
+  ].sort((x, y) => x.date.localeCompare(y.date));
+  const pdf = await renderInvoicePdf({
+    seller: sellerFromEnv(),
+    status: inv.status,
+    invoiceNumber: inv.invoiceNumber,
+    invoiceId: inv.id,
+    invoiceDate: inv.invoiceDate,
+    dueDate: inv.dueDate,
+    terms: inv.terms,
+    poNumber: inv.poNumber,
+    notes: inv.notes,
+    billTo: {
+      name: inv.company,
+      lines: [a?.address_line1, a?.address_line2, cityLine].filter((l): l is string => Boolean(l)),
+    },
+    taxLabel: inv.taxExempt ? "Tax (exempt)" : `Tax${inv.taxCode ? ` · ${inv.taxCode}` : ""}`,
+    lines: (inv.lines ?? []).map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      amount: l.amount,
+      detail:
+        l.periodStart && l.periodEnd
+          ? `${l.periodStart} to ${l.periodEnd}${l.taxable ? " · taxable" : ""}`
+          : undefined,
+    })),
+    subtotal: inv.subtotal,
+    taxTotal: inv.taxTotal,
+    total: inv.total,
+    payments: received,
+    amountPaid: inv.amountPaid,
+  });
+  const name = inv.invoiceNumber === null ? `draft-${inv.id}` : String(inv.invoiceNumber);
+  return { pdf: Buffer.from(pdf), name, invoice: inv };
+}
+
 export const billingRoutes: FastifyPluginAsync = async (app) => {
   async function runSummary(q: Q, id?: number): Promise<BillingRun[]> {
     const { rows } = await q.query<{
@@ -1464,95 +1559,158 @@ export const billingRoutes: FastifyPluginAsync = async (app) => {
    */
   app.get("/invoices/:id/pdf", { config: { perm: "billing.invoice.read" } }, async (req, reply) => {
     const { id } = z.object({ id: idSchema }).parse(req.params);
-    const inv = await loadInvoice(app.pool, id);
-    const site = await app.pool.query<{
-      address_line1: string | null;
-      address_line2: string | null;
-      city: string | null;
-      state: string | null;
-      postal_code: string | null;
-    }>(
-      `SELECT address_line1, address_line2, city, state, postal_code
-         FROM crm.site WHERE company_id = $1 AND deleted_at IS NULL
-        ORDER BY is_billing DESC, is_default_service DESC, id LIMIT 1`,
-      [inv.companyId],
-    );
-    const a = site.rows[0];
-    const cityLine = [a?.city, [a?.state, a?.postal_code].filter(Boolean).join(" ")]
-      .filter(Boolean)
-      .join(", ");
-    const pays = await app.pool.query<{
-      received_on: string;
-      method: string;
-      reference: string | null;
-      amount: string;
-    }>(
-      `SELECT to_char(p.received_on, 'YYYY-MM-DD') AS received_on, p.method, p.reference, a.amount
-         FROM payments.payment_application a JOIN payments.payment p ON p.id = a.payment_id
-        WHERE a.invoice_id = $1 AND p.status = 'posted' ORDER BY p.received_on, a.id`,
-      [id],
-    );
-    const credits = await app.pool.query<{
-      memo_date: string;
-      memo_number: string;
-      amount: string;
-    }>(
-      `SELECT to_char(m.memo_date, 'YYYY-MM-DD') AS memo_date, m.memo_number, c.amount
-         FROM billing.credit_application c JOIN billing.credit_memo m ON m.id = c.credit_memo_id
-        WHERE c.invoice_id = $1 AND m.status = 'posted' ORDER BY m.memo_date, c.id`,
-      [id],
-    );
-    const received = [
-      ...pays.rows.map((p) => ({
-        date: p.received_on,
-        label: `${p.method}${p.reference ? ` ${p.reference}` : ""}`,
-        amount: p.amount,
-      })),
-      ...credits.rows.map((c) => ({
-        date: c.memo_date,
-        label: `credit memo ${c.memo_number}`,
-        amount: c.amount,
-      })),
-    ].sort((x, y) => x.date.localeCompare(y.date));
-    const pdf = await renderInvoicePdf({
-      seller: sellerFromEnv(),
-      status: inv.status,
-      invoiceNumber: inv.invoiceNumber,
-      invoiceId: inv.id,
-      invoiceDate: inv.invoiceDate,
-      dueDate: inv.dueDate,
-      terms: inv.terms,
-      poNumber: inv.poNumber,
-      notes: inv.notes,
-      billTo: {
-        name: inv.company,
-        lines: [a?.address_line1, a?.address_line2, cityLine].filter((l): l is string =>
-          Boolean(l),
-        ),
-      },
-      taxLabel: inv.taxExempt ? "Tax (exempt)" : `Tax${inv.taxCode ? ` · ${inv.taxCode}` : ""}`,
-      lines: (inv.lines ?? []).map((l) => ({
-        description: l.description,
-        quantity: l.quantity,
-        unitPrice: l.unitPrice,
-        amount: l.amount,
-        detail:
-          l.periodStart && l.periodEnd
-            ? `${l.periodStart} to ${l.periodEnd}${l.taxable ? " · taxable" : ""}`
-            : undefined,
-      })),
-      subtotal: inv.subtotal,
-      taxTotal: inv.taxTotal,
-      total: inv.total,
-      payments: received,
-      amountPaid: inv.amountPaid,
-    });
-    const name = inv.invoiceNumber === null ? `draft-${inv.id}` : String(inv.invoiceNumber);
+    const { pdf, name } = await buildInvoicePdf(app.pool, id);
     return reply
       .header("content-type", "application/pdf")
       .header("content-disposition", `inline; filename="invoice-${name}.pdf"`)
       .send(pdf);
   });
+
+  // ---- Emailing an invoice ----
+  // Outside production (or until sending is switched on) this only records a preview and sends nothing.
+  const emailMode = (): InvoiceEmailMode =>
+    app.invoiceMail.sender && app.invoiceMail.from
+      ? app.invoiceMail.redirectTo
+        ? "redirect"
+        : "live"
+      : "preview";
+
+  const EMAIL_SELECT = `
+    SELECT e.id, e.invoice_id, e.to_addresses, e.subject, e.body, e.status, e.error, e.redirected_to,
+           e.sent_at, e.created_at, trim(concat_ws(' ', m.first_name, m.last_name)) AS created_by
+      FROM billing.invoice_email e LEFT JOIN iam.member m ON m.id = e.created_by`;
+  interface EmailRow {
+    id: string;
+    invoice_id: string;
+    to_addresses: string[];
+    subject: string;
+    body: string;
+    status: InvoiceEmail["status"];
+    error: string | null;
+    redirected_to: string | null;
+    sent_at: Date | null;
+    created_at: Date;
+    created_by: string | null;
+  }
+  const toEmail = (r: EmailRow): InvoiceEmail => ({
+    id: Number(r.id),
+    invoiceId: Number(r.invoice_id),
+    to: r.to_addresses,
+    subject: r.subject,
+    body: r.body,
+    status: r.status,
+    error: r.error,
+    redirectedTo: r.redirected_to,
+    sentAt: r.sent_at ? r.sent_at.toISOString() : null,
+    createdBy: r.created_by || null,
+    createdAt: r.created_at.toISOString(),
+  });
+  const defaultRecipients = async (companyId: number): Promise<string[]> => {
+    const r = await app.pool.query<{ invoice_email: string | null }>(
+      "SELECT invoice_email FROM crm.company WHERE id = $1",
+      [companyId],
+    );
+    return (r.rows[0]?.invoice_email ?? "")
+      .split(/[;,\s]+/)
+      .map((a) => a.trim().toLowerCase())
+      .filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
+  };
+
+  app.get("/invoices/:id/emails", { config: { perm: "billing.invoice.read" } }, async (req) => {
+    const { id } = z.object({ id: idSchema }).parse(req.params);
+    const inv = await loadInvoice(app.pool, id, false);
+    const { rows } = await app.pool.query<EmailRow>(
+      `${EMAIL_SELECT} WHERE e.invoice_id = $1 ORDER BY e.id DESC`,
+      [id],
+    );
+    const list: InvoiceEmailList = {
+      items: rows.map(toEmail),
+      defaultTo: await defaultRecipients(inv.companyId),
+      mode: emailMode(),
+    };
+    return list;
+  });
+
+  app.post(
+    "/invoices/:id/email",
+    { config: { perm: "billing.invoice.send" } },
+    async (req, reply) => {
+      const { id } = z.object({ id: idSchema }).parse(req.params);
+      const body = invoiceEmailSchema.parse(req.body ?? {});
+      const inv = await loadInvoice(app.pool, id, false);
+      if (inv.status === "draft" || inv.status === "void")
+        throw new HttpError(
+          422,
+          "Not sent",
+          inv.status === "draft"
+            ? "Post the invoice before emailing it"
+            : "A voided invoice is not emailed",
+        );
+      const recipients = body.to ?? (await defaultRecipients(inv.companyId));
+      if (recipients.length === 0)
+        throw new HttpError(
+          422,
+          "No recipient",
+          "The company has no invoice email address; enter who to send it to",
+        );
+      const seller = sellerFromEnv();
+      const subject = `Invoice ${inv.invoiceNumber} from ${seller.name}`;
+      const owing = Number(inv.total) - Number(inv.amountPaid);
+      const text = [
+        body.message,
+        `Attached is invoice ${inv.invoiceNumber} for ${inv.company}.`,
+        `Total: $${Number(inv.total).toFixed(2)}${owing > 0 && owing < Number(inv.total) ? `; balance due: $${owing.toFixed(2)}` : ""}`,
+        `Due: ${inv.dueDate}`,
+        "Reply to this email if you have any questions.",
+        `Thank you,\n${seller.name}`,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      const mode = emailMode();
+      let status: InvoiceEmail["status"] = "previewed";
+      let error: string | null = null;
+      let redirectedTo: string | null = null;
+      let failure: string | null = null;
+      if (mode !== "preview") {
+        const { pdf, name } = await buildInvoicePdf(app.pool, id);
+        const to = mode === "redirect" ? [app.invoiceMail.redirectTo as string] : recipients;
+        redirectedTo = mode === "redirect" ? (app.invoiceMail.redirectTo as string) : null;
+        try {
+          await (app.invoiceMail.sender as MailSender).send({
+            from: app.invoiceMail.from as string,
+            to,
+            subject:
+              mode === "redirect" ? `[TEST for ${recipients.join(", ")}] ${subject}` : subject,
+            text,
+            attachments: [
+              { name: `invoice-${name}.pdf`, contentType: "application/pdf", bytes: pdf },
+            ],
+          });
+          status = "sent";
+        } catch (e) {
+          status = "failed";
+          error = e instanceof Error ? e.message : String(e);
+          failure = error;
+        }
+      }
+      const saved = await withActor(app.pool, req.memberId as number, async (client) => {
+        const ins = await client.query<{ id: string }>(
+          `INSERT INTO billing.invoice_email
+             (invoice_id, to_addresses, subject, body, status, error, redirected_to, sent_at, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $5 = 'sent' THEN now() END, $8) RETURNING id`,
+          [id, recipients, subject, text, status, error, redirectedTo, req.memberId],
+        );
+        const row = await client.query<EmailRow>(`${EMAIL_SELECT} WHERE e.id = $1`, [
+          ins.rows[0]?.id,
+        ]);
+        return toEmail(row.rows[0] as EmailRow);
+      });
+      if (failure)
+        throw new HttpError(502, "Email not sent", `The message could not be sent: ${failure}`);
+      return reply.status(201).send(saved);
+    },
+  );
 
   /**
    * The QuickBooks request this invoice would produce. Read-only: nothing is queued or sent. Lets billing compare

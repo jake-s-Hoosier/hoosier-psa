@@ -897,6 +897,38 @@ export type InvoiceLineUpdate = z.infer<typeof invoiceLineUpdateSchema>;
 
 export const invoiceVoidSchema = z.object({ reason: z.string().trim().min(3).max(500) });
 
+export const invoiceEmailSchema = z.object({
+  /** Leave out to use the company's invoice email address. */
+  to: z.array(z.string().trim().toLowerCase().email()).min(1).max(10).optional(),
+  /** An optional note placed above the standard text. */
+  message: z.string().trim().max(2000).optional(),
+});
+export type InvoiceEmailInput = z.input<typeof invoiceEmailSchema>;
+
+export const invoiceEmailStatuses = ["previewed", "sent", "failed"] as const;
+export interface InvoiceEmail {
+  id: number;
+  invoiceId: number;
+  to: string[];
+  subject: string;
+  body: string;
+  status: (typeof invoiceEmailStatuses)[number];
+  error: string | null;
+  /** Set when a test redirect replaced the real recipients. */
+  redirectedTo: string | null;
+  sentAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+/** How an invoice email would leave right now. */
+export type InvoiceEmailMode = "preview" | "redirect" | "live";
+export interface InvoiceEmailList {
+  items: InvoiceEmail[];
+  /** The company's invoice email address, if it has one. */
+  defaultTo: string[];
+  mode: InvoiceEmailMode;
+}
+
 // ---- Payments received (docs/10) ----
 
 export const paymentMethods = ["check", "ach", "card", "cash", "wire", "other"] as const;
