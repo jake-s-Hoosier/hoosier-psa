@@ -846,7 +846,7 @@ suite("import (integration)", () => {
     expect(Number(p900.shipping_cost)).toBe(12.5);
     expect(p900.notes).toBe("Tracking: 1Z999");
     expect(String(p900.project_id)).toBe("101"); // the higher-confidence project
-    expect((await po(901)).status).toBe("received");
+    expect((await po(901)).status).toBe("partial"); // all arrived, but CW has not closed it
     expect((await po(902)).status).toBe("received");
     expect((await po(903)).status).toBe("closed"); // closed in CW with goods still missing
     expect((await po(904)).status).toBe("draft");

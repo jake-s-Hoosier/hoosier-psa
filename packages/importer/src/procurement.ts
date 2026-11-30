@@ -34,7 +34,8 @@ export type PoStatus = "draft" | "ordered" | "partial" | "received" | "closed" |
 
 /**
  * ConnectWise status text plus what actually arrived, as a PSA status. "Closed" in CW does not say whether
- * the goods came in: all received is "received", otherwise "closed short".
+ * the goods came in: all received is "received", otherwise "closed short". An order CW still has open stays
+ * open here (ordered, or partly received), so open lists match CW.
  */
 export function mapPoStatus(
   cwStatus: string | null,
@@ -47,7 +48,8 @@ export function mapPoStatus(
   if (closedFlag || s.includes("closed")) return allIn ? "received" : "closed";
   if (s.includes("cancel")) return "canceled";
   if (s === "new" || s.includes("pending")) return "draft";
-  return received > 0 && !allIn ? "partial" : allIn ? "received" : "ordered";
+  // Still open in CW stays open here, even when every line has arrived: it has not been closed out yet.
+  return received > 0 ? "partial" : "ordered";
 }
 
 /**
