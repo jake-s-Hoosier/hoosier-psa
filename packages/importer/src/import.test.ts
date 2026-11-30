@@ -240,7 +240,9 @@ suite("import (integration)", () => {
         (502, 'Closed before opened', 10, 1, 'Service Desk', 101, 'Closed', 21, 'Priority 3 - Medium', NULL, NULL, NULL, NULL,
          NULL, NULL, '2026-01-08 10:00', '2026-01-01 10:00', true, NULL, 'OverrideRate', false, '2026-01-08 10:00'),
         (503, 'Orphan company', 999, 1, 'Service Desk', 100, 'New', 20, 'Priority 2 - High', NULL, NULL, NULL, NULL,
-         NULL, NULL, '2026-01-09 10:00', NULL, false, NULL, 'ActualRates', false, '2026-01-09 10:00');
+         NULL, NULL, '2026-01-09 10:00', NULL, false, NULL, 'ActualRates', false, '2026-01-09 10:00'),
+        (506, 'Closed by hand', 10, 1, 'Service Desk', 100, 'New', 20, 'Priority 2 - High', NULL, NULL, NULL, NULL,
+         NULL, NULL, '2026-01-09 10:00', '2026-01-10 10:00', true, NULL, 'ActualRates', false, '2026-01-10 10:00');
       UPDATE production.companies SET default_contact_id = 200, billing_contact_id = 200, site_id = 7, billing_site_id = 8 WHERE id = 10;
       INSERT INTO production.time_entries VALUES
         (900, 10, 500, 'ServiceTicket', 1, '2026-01-05 09:00', '2026-01-05 10:30', 1.5, 1.5, 'Billable', 150, 'Fixed latch', '2026-01-05'),
@@ -357,7 +359,7 @@ suite("import (integration)", () => {
   it("a dry run reports what would happen and writes nothing", async () => {
     const result = await run({ dryRun: true });
     expect(result.dryRun).toBe(true);
-    expect(result.report.counts.tickets?.written).toBe(3);
+    expect(result.report.counts.tickets?.written).toBe(4);
     expect(await count("SELECT count(*) AS n FROM service.ticket")).toBe(0);
     expect(await count("SELECT count(*) AS n FROM iam.member")).toBe(0);
     expect(await count("SELECT count(*) AS n FROM service.board")).toBe(0);
@@ -368,7 +370,7 @@ suite("import (integration)", () => {
 
     expect(report.counts.members).toMatchObject({ read: 3, written: 2, skipped: 1 });
     expect(report.counts.companies).toMatchObject({ read: 5, written: 4, skipped: 1 });
-    expect(report.counts.tickets).toMatchObject({ read: 4, written: 3, skipped: 1 });
+    expect(report.counts.tickets).toMatchObject({ read: 5, written: 4, skipped: 1 });
     expect(report.counts["time entries"]).toMatchObject({ read: 6, written: 4, skipped: 2 });
 
     // Ticket numbers are the CW ids.
@@ -377,7 +379,7 @@ suite("import (integration)", () => {
         "SELECT id FROM service.ticket WHERE id < 7000 ORDER BY id",
       )
     ).rows.map((r) => Number(r.id));
-    expect(ids).toEqual([500, 501, 502]);
+    expect(ids).toEqual([500, 501, 502, 506]);
 
     const t500 = (
       await target.query(
@@ -585,7 +587,7 @@ suite("import (integration)", () => {
     expect(report.counts["ticket notes"]).toMatchObject({ read: 6, written: 4, skipped: 2 });
 
     // Reconciliation compares the whole source to what landed (skipped rows show as differences).
-    expect(reconciliation.tickets).toEqual({ source: 8, target: 5 }); // service + project tickets
+    expect(reconciliation.tickets).toEqual({ source: 9, target: 6 }); // service + project tickets
     expect(reconciliation.timeEntries).toEqual({ source: 6, target: 4 });
 
     // New native records continue the CW numbering, past skipped records too.
@@ -924,6 +926,16 @@ suite("import (integration)", () => {
       notes: "Where: Front door",
     });
     expect(rows[2]).toMatchObject({ kind: "meeting", title: "Team huddle", ticket_id: null });
+  });
+
+  it("moves a ticket CW closed inside an open status to a closed twin status", async () => {
+    const r = await target.query(
+      `SELECT t.id, s.name, s.is_closed, t.closed_at IS NOT NULL AS has_closed
+         FROM service.ticket t JOIN service.board_status s ON s.id = t.status_id WHERE t.id = 506`,
+    );
+    expect(r.rows).toEqual([
+      { id: "506", name: "New (closed)", is_closed: true, has_closed: true },
+    ]);
   });
 
   it("picks up source changes on re-run (nightly refresh)", async () => {

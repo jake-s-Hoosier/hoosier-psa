@@ -312,6 +312,10 @@ interface TicketLookups {
   priorities: Map<number, Id>;
   types: Map<number, Id>;
   sources: Map<number, Id>;
+  /** CW status id -> whether our status is closed. */
+  statusClosed: Map<number, boolean>;
+  /** Our status id -> the closed twin for tickets CW closed while the status itself is open. */
+  closedTwins: Map<number, Id>;
 }
 
 /** Work roles and work types (rates, minimum/maximum hours, billing flags) from the CW catalog tables. */
@@ -793,6 +797,8 @@ async function importTicketLookups(
     priorities: new Map(),
     types: new Map(),
     sources: new Map(),
+    statusClosed: new Map(),
+    closedTwins: new Map(),
   };
 
   // Boards: the board table, plus any board a ticket refers to that is missing from it.
@@ -922,6 +928,7 @@ async function importTicketLookups(
       [boardId, statusName, s.sort_order, s.closed, !s.inactive, s.id],
     );
     l.statuses.set(s.id, Number(rows[0]?.id));
+    l.statusClosed.set(s.id, s.closed);
     report.count("board statuses").written += 1;
   }
   // CW has no "default status" in the mirror; every board needs one for native ticket creation.
@@ -1061,6 +1068,28 @@ async function importTickets(
       report.except("tickets", r.id, "closed before entered; closed date set to the entered date");
       closed = entered;
     }
+    // CW closes tickets one by one, so a status can hold both open and closed tickets. Ours closes by status, so a
+    // ticket CW closed inside an open status moves to a closed twin of it ("<status> (closed)").
+    let ticketStatusId = statusId as number;
+    if (closed && r.status_id !== null && lookups.statusClosed.get(r.status_id) === false) {
+      let twin = lookups.closedTwins.get(ticketStatusId);
+      if (twin === undefined) {
+        const t = await db.query<{ id: string }>(
+          `INSERT INTO service.board_status (board_id, name, sort_order, is_closed, is_active)
+           SELECT board_id, left(name::text, 90) || ' (closed)', sort_order, true, true
+             FROM service.board_status WHERE id = $1
+           ON CONFLICT (board_id, name) DO UPDATE SET is_closed = true RETURNING id`,
+          [ticketStatusId],
+        );
+        twin = Number(t.rows[0]?.id);
+        lookups.closedTwins.set(ticketStatusId, twin);
+      }
+      ticketStatusId = twin;
+      report.tally(
+        "tickets",
+        'closed in CW inside a status that is not closed; moved to a "(closed)" twin status',
+      );
+    }
     const assignedKey = clean(r.assigned_to)?.toLowerCase();
     const owner = assignedKey
       ? (members.membersByIdentifier.get(assignedKey) ?? members.membersByName.get(assignedKey))
@@ -1099,7 +1128,7 @@ async function importTickets(
         (summary as string).slice(0, 500),
         companyId,
         boardId,
-        statusId,
+        ticketStatusId,
         priorityId,
         r.type_id === null ? null : (lookups.types.get(r.type_id) ?? null),
         r.source_id === null ? null : (lookups.sources.get(r.source_id) ?? null),
@@ -1268,7 +1297,7 @@ const SCHEDULE_NON_TICKET_DAYS_BACK = 30;
  * CW schedule entries become dispatch entries. Ticket visits come over in full (history shows who went where);
  * other calendar items (type C activities, N) become "meeting" entries but only recent and future ones, since years
  * of old reminders would only clutter the board. The mirror holds these as Eastern wall-clock times (visits cluster at 8 and 9 AM),
- * so they are read as America/New_York explicitly and the server's own time zone cannot shift them.
+ * so they are read as the operating time zone explicitly and the server's own time zone cannot shift them.
  */
 async function importScheduleEntries(
   src: pg.Pool,
@@ -1292,7 +1321,7 @@ async function importScheduleEntries(
     where_name: string | null;
   }>(
     `SELECT id, object_id, name, member_id, type_identifier, status_name,
-            date_start AT TIME ZONE 'America/New_York' AS start, date_end AT TIME ZONE 'America/New_York' AS "end",
+            date_start AT TIME ZONE '${OPERATING_TZ}' AS start, date_end AT TIME ZONE '${OPERATING_TZ}' AS "end",
             hours, done_flag, acknowledged_flag, meeting_flag, where_name
        FROM production.schedule_entries ORDER BY id`,
   );
