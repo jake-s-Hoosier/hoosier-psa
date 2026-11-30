@@ -49,36 +49,103 @@ body {
   height: 100%;
 }
 .nav {
+  display: flex;
+  flex-direction: column;
   background: var(--color-nav-bg);
   color: var(--color-nav-text);
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-3);
+  overflow: hidden;
 }
-.nav h1 {
-  margin: 0 0 var(--space-6);
-  font-size: 16px;
+.shell[data-collapsed="true"] {
+  --nav-width: 68px;
+}
+.shell {
+  transition: grid-template-columns 0.18s ease;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 var(--space-2) var(--space-6);
   color: var(--color-nav-active);
-  letter-spacing: 0.2px;
+}
+.brand svg {
+  flex: none;
+}
+.shell[data-collapsed="true"] .brand {
+  margin: 0 0 var(--space-6);
+  justify-content: center;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.1;
+}
+.brand-name {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+.brand-tag {
+  margin-top: 3px;
+  font-size: 7.5px;
+  letter-spacing: 1.4px;
+  color: var(--color-nav-text);
+  white-space: nowrap;
+}
+.brand-hardwood .brand-name {
+  font-family: Rockwell, "Roboto Slab", "Bookman Old Style", Georgia, serif;
+  font-weight: 800;
+}
+.brand-deadbolt .brand-name {
+  font-family: "Bebas Neue", Oswald, "Arial Narrow", Impact, sans-serif;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+.nav-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 .nav button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   text-align: left;
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-1);
+  padding: 9px var(--space-3);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 10px;
   background: transparent;
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.nav button .icon {
+  flex: none;
+  opacity: 0.85;
 }
 .nav button:hover {
   background: rgb(255 255 255 / 8%);
+  color: var(--color-nav-active);
 }
 .nav button[aria-current="page"] {
-  background: rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 11%);
   color: var(--color-nav-active);
-  box-shadow: inset 3px 0 0 var(--color-accent);
+  box-shadow: inset 3px 0 0 #c4393c;
+}
+.nav button[aria-current="page"] .icon {
+  opacity: 1;
+  color: #ff7b7e;
 }
 .nav button:disabled {
   opacity: 0.45;
@@ -87,6 +154,25 @@ body {
 .nav button:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 1px;
+}
+.shell[data-collapsed="true"] .nav button {
+  justify-content: center;
+  padding: 10px 0;
+}
+.shell[data-collapsed="true"] .nav-label {
+  display: none;
+}
+.nav-user {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-user .muted {
+  color: var(--color-nav-text);
+  opacity: 0.7;
 }
 
 .content {
@@ -401,13 +487,6 @@ textarea.input {
   background: var(--color-bg);
   border-radius: 6px;
   columns: 2;
-}
-.nav-user {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: var(--space-4);
 }
 
 .tabs {
@@ -753,16 +832,21 @@ tfoot td {
     overflow-x: auto;
     padding: var(--space-2);
   }
-  .nav h1 {
+  .brand,
+  .nav-user {
     display: none;
+  }
+  .nav-items {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
   .nav button {
     width: auto;
     white-space: nowrap;
-    margin: 0;
   }
-  .nav-user {
-    display: none;
+  .shell[data-collapsed="true"] .nav-label {
+    display: inline;
   }
   .main {
     padding: var(--space-3);

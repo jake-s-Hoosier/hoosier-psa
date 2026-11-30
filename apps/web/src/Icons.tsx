@@ -1,0 +1,115 @@
+import type { ReactNode } from "react";
+
+/** Monoline navigation icons: 24px grid, 1.6 stroke, round caps, drawn in the current text colour. */
+const PATHS: Record<string, ReactNode> = {
+  companies: (
+    <>
+      <path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V20" />
+      <path d="M14 10h4.5A1.5 1.5 0 0 1 20 11.5V20" />
+      <path d="M2.5 20h19" />
+      <path d="M8 8h2M8 12h2M8 16h2M16.5 14h.01M16.5 17h.01" />
+    </>
+  ),
+  opportunities: (
+    <>
+      <path d="M3 17l6-6 4 4 7-8" />
+      <path d="M15 7h5v5" />
+    </>
+  ),
+  tickets: (
+    <>
+      <path d="M3.5 9V6.5A1.5 1.5 0 0 1 5 5h14a1.5 1.5 0 0 1 1.5 1.5V9a2.5 2.5 0 0 0 0 5v2.5A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5V14a2.5 2.5 0 0 0 0-5z" />
+      <path d="M9.5 9.5h5M9.5 13.5h3" />
+    </>
+  ),
+  time: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  myday: (
+    <>
+      <circle cx="12" cy="12" r="3.6" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" />
+    </>
+  ),
+  dispatch: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+      <path d="M8 14h3M13 14h3M8 17h3" />
+    </>
+  ),
+  projects: (
+    <>
+      <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z" />
+    </>
+  ),
+  purchasing: (
+    <>
+      <path d="M3 4h2.4l2 10.5h10.2L20 7.5H6.2" />
+      <circle cx="9.5" cy="18.8" r="1.2" />
+      <circle cx="16.5" cy="18.8" r="1.2" />
+    </>
+  ),
+  agreements: (
+    <>
+      <path d="M6 3.5h8l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5z" />
+      <path d="M14 3.5V8h4.5M8 12.5h8M8 16h5" />
+    </>
+  ),
+  billing: (
+    <>
+      <path d="M5 3.5h14v17l-2.3-1.6-2.35 1.6-2.35-1.6-2.35 1.6L7.3 18.9 5 20.5z" />
+      <path d="M9 8.5h6M9 12h6" />
+    </>
+  ),
+  reports: (
+    <>
+      <path d="M4 20V4M4 20h16" />
+      <path d="M8 16v-4M12.5 16V8M17 16v-6" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2" />
+      <path d="M3.5 7.5l8.5 6 8.5-6" />
+    </>
+  ),
+  admin: (
+    <>
+      <path d="M12 3l7.5 3v5.5c0 4.4-3 7.7-7.5 9.5-4.5-1.8-7.5-5.1-7.5-9.5V6z" />
+      <path d="M9 12l2.2 2.2L15.5 10" />
+    </>
+  ),
+  collapse: <path d="M15 5l-7 7 7 7" />,
+  expand: <path d="M9 5l7 7-7 7" />,
+  signout: (
+    <>
+      <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14" />
+      <path d="M10 8l-4 4 4 4M6 12h10" />
+    </>
+  ),
+};
+
+export function Icon(props: { name: string; size?: number }) {
+  const size = props.size ?? 20;
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {PATHS[props.name] ?? null}
+    </svg>
+  );
+}

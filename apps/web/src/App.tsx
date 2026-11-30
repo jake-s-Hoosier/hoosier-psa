@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminPage } from "./AdminPage";
 import { AgreementsPage } from "./AgreementsPage";
 import { BillingPage } from "./BillingPage";
+import { Brand, brandForPage } from "./Brand";
 import { CompaniesPage } from "./CompaniesPage";
 import { CompanyPage } from "./CompanyPage";
 import { DispatchPage } from "./DispatchPage";
+import { Icon } from "./Icons";
 import { LoginPage } from "./LoginPage";
 import { MailPage } from "./MailPage";
 import { MyDayPage } from "./MyDayPage";
@@ -83,6 +85,29 @@ type Auth =
   | { state: "signed_out"; partial: AuthView | null }
   | { state: "in"; me: AuthView | null };
 
+const NAV_COLLAPSED_KEY = "hoosier.nav.collapsed";
+
+/** Whether the side menu is shrunk to icons; remembered per browser, never required. */
+function useNavCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(NAV_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(NAV_COLLAPSED_KEY, c ? "0" : "1");
+      } catch {
+        // storage unavailable: the choice just lasts until reload
+      }
+      return !c;
+    });
+  return [collapsed, toggle];
+}
+
 export function App() {
   const [auth, setAuth] = useState<Auth>({ state: "checking" });
   const checkAuth = useCallback(() => {
@@ -123,6 +148,7 @@ export function App() {
 }
 
 function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }) {
+  const [navCollapsed, toggleNav] = useNavCollapsed();
   // In local dev mode there is no sign-in, so the UI cannot know; it shows everything and the API decides.
   const held = me ? new Set(me.permissions) : null;
   const can = (key: string) => held === null || held.has(key);
@@ -154,31 +180,61 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
   }, [refreshTimer, canTime]);
 
   return (
-    <div className="shell">
+    <div className="shell" data-collapsed={navCollapsed ? "true" : "false"}>
       <nav className="nav" aria-label="Main">
-        <h1>Hoosier PSA</h1>
-        {NAV.filter(visible).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            disabled={!item.ready}
-            aria-current={page === item.id ? "page" : undefined}
-            title={item.ready ? undefined : "Coming in a later milestone"}
-            onClick={() => navigate(`/${item.id}`)}
-          >
-            {item.label}
-          </button>
-        ))}
-        {me && (
-          <div className="nav-user">
-            <span className="muted">
-              {me.member.firstName} {me.member.lastName}
-            </span>
-            <button type="button" onClick={onSignOut}>
-              Sign out
+        <Brand
+          id={brandForPage(
+            Math.max(
+              0,
+              NAV.findIndex((n) => n.id === page),
+            ),
+          )}
+          collapsed={navCollapsed}
+        />
+        <div className="nav-items">
+          {NAV.filter(visible).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!item.ready}
+              aria-current={page === item.id ? "page" : undefined}
+              aria-label={item.label}
+              title={
+                item.ready ? (navCollapsed ? item.label : undefined) : "Coming in a later milestone"
+              }
+              onClick={() => navigate(`/${item.id}`)}
+            >
+              <Icon name={item.id} />
+              <span className="nav-label">{item.label}</span>
             </button>
-          </div>
-        )}
+          ))}
+        </div>
+        <div className="nav-user">
+          {me && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              aria-label="Sign out"
+              title={navCollapsed ? `Sign out ${me.member.firstName}` : undefined}
+            >
+              <Icon name="signout" />
+              <span className="nav-label">
+                Sign out <span className="muted">{me.member.firstName}</span>
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="nav-toggle"
+            onClick={toggleNav}
+            aria-label={navCollapsed ? "Expand menu" : "Collapse menu"}
+            aria-expanded={!navCollapsed}
+            title={navCollapsed ? "Expand menu" : "Collapse menu"}
+          >
+            <Icon name={navCollapsed ? "expand" : "collapse"} />
+            <span className="nav-label">Collapse</span>
+          </button>
+        </div>
       </nav>
       <div className="content">
         <EnvironmentBanner />
