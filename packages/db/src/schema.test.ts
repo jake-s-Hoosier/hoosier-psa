@@ -157,4 +157,31 @@ suite("schema (integration)", () => {
       ),
     ).rejects.toThrow(/pay_period_no_overlap/);
   });
+
+  it("lets a category name repeat under different parents but not under the same one", async () => {
+    const add = async (name: string, parent: string | null) =>
+      (
+        await pool.query<{ id: string }>(
+          "INSERT INTO catalog.product_category (name, parent_id) VALUES ($1,$2) RETURNING id",
+          [name, parent],
+        )
+      ).rows[0]?.id as string;
+    const cctv = await add("CCTV Parts", null);
+    const access = await add("Access Parts", null);
+    await add("Cable", cctv);
+    await add("Cable", access);
+    await expect(add("cable", cctv)).rejects.toThrow(/product_category_parent_name_key/);
+    await expect(add("CCTV Parts", null)).rejects.toThrow(/product_category_parent_name_key/);
+  });
+
+  it("accepts bundle products and refuses unknown kinds", async () => {
+    await pool.query(
+      "INSERT INTO catalog.product (identifier, description, kind) VALUES ('KIT','Door kit','bundle')",
+    );
+    await expect(
+      pool.query(
+        "INSERT INTO catalog.product (identifier, description, kind) VALUES ('BAD','x','widget')",
+      ),
+    ).rejects.toThrow(/product_kind_check/);
+  });
 });

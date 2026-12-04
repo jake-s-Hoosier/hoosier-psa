@@ -22,11 +22,11 @@ export async function importAgreements(
   src: pg.Pool,
   db: pg.PoolClient,
   report: ImportReport,
-  ctx: { companies: Map<number, Id> },
+  ctx: { companies: Map<number, Id>; products: Map<number, Id> },
 ): Promise<void> {
   const types = await importTypes(src, db, report);
   const agreements = await importAgreementRows(src, db, report, ctx, types);
-  await importAdditions(src, db, report, agreements);
+  await importAdditions(src, db, report, agreements, ctx.products);
 }
 
 async function importTypes(
@@ -203,10 +203,12 @@ async function importAdditions(
   db: pg.PoolClient,
   report: ImportReport,
   agreements: Map<number, ImportedAgreement>,
+  products: Map<number, number>,
 ): Promise<void> {
   const { rows } = await src.query<{
     id: number;
     agreement_id: number | null;
+    product_id: number | null;
     product_identifier: string | null;
     description: string | null;
     invoice_description: string | null;
@@ -221,7 +223,7 @@ async function importAdditions(
     agreement_status: string | null;
     last_updated: string | null;
   }>(
-    `SELECT id, agreement_id, product_identifier, description, invoice_description, quantity, unit_price,
+    `SELECT id, agreement_id, product_id, product_identifier, description, invoice_description, quantity, unit_price,
             unit_cost, bill_customer, prorate_current_period_flag AS prorate,
             effective_date::date::text AS effective_date, date_entered::date::text AS date_entered,
             cancelled_date::date::text AS cancelled_date, agreement_status,
@@ -283,17 +285,21 @@ async function importAdditions(
         clean(d.invoice_description) ??
         clean(d.product_identifier) ??
         "Recurring charge";
+      const productId = d.product_id === null ? null : (products.get(d.product_id) ?? null);
+      if (productId === null)
+        report.tally("agreement additions", "no matching catalog product; left unlinked");
       await db.query(
         `INSERT INTO billing.agreement_addition
            (id, agreement_id, description, quantity, unit_price, unit_cost, effective_from, effective_to,
-            prorate, already_billed, legacy_cw_addition_id)
+            prorate, already_billed, legacy_cw_addition_id, product_id)
          OVERRIDING SYSTEM VALUE
-         VALUES ($1::int,$2::int,$3,$4,$5,$6,$7::date,$8::date,$9,$10,$1::int)
+         VALUES ($1::int,$2::int,$3,$4,$5,$6,$7::date,$8::date,$9,$10,$1::int,$11)
          ON CONFLICT (id) DO UPDATE
            SET agreement_id = EXCLUDED.agreement_id, description = EXCLUDED.description,
                quantity = EXCLUDED.quantity, unit_price = EXCLUDED.unit_price, unit_cost = EXCLUDED.unit_cost,
                effective_from = EXCLUDED.effective_from, effective_to = EXCLUDED.effective_to,
-               prorate = EXCLUDED.prorate, already_billed = EXCLUDED.already_billed`,
+               prorate = EXCLUDED.prorate, already_billed = EXCLUDED.already_billed,
+               product_id = COALESCE(EXCLUDED.product_id, billing.agreement_addition.product_id)`,
         [
           d.id,
           d.agreement_id,
@@ -305,6 +311,7 @@ async function importAdditions(
           to,
           d.prorate === true,
           ag.prepaid,
+          productId,
         ],
       );
       if (ag.prepaid)
@@ -322,9 +329,5 @@ async function importAdditions(
   } finally {
     await db.query("SELECT set_config('app.allow_locked_edit', 'off', true)");
   }
-  report.except(
-    "agreement additions",
-    "*",
-    "catalog product and cost vendor are not in the mirror; link them by hand",
-  );
+  report.except("agreement additions", "*", "cost vendor is not in the mirror; link it by hand");
 }

@@ -23,6 +23,7 @@ interface LineRow {
   id: number;
   purchase_order_id: number;
   line_number: number | null;
+  product_id: number | null;
   description: string | null;
   quantity: string | null;
   unit_cost: string | null;
@@ -56,13 +57,13 @@ export function mapPoStatus(
  * Purchase orders, their lines and what has been received. Ids are preserved (ADR 0003). Vendors must already
  * be imported companies. Projects come from CW's PO-to-project mapping (highest confidence per PO), only when
  * that project was imported. Arrivals become one receipt per PO ("Imported from CW"), so received quantities
- * and open value read the same as in CW. Catalog products are not in the mirror, so lines carry no product.
+ * and open value read the same as in CW. Lines are linked to the imported catalog product.
  */
 export async function importPurchaseOrders(
   src: pg.Pool,
   db: pg.PoolClient,
   report: ImportReport,
-  ctx: { companies: Map<number, Id> },
+  ctx: { companies: Map<number, Id>; products: Map<number, Id> },
 ): Promise<void> {
   const projectIds = new Set(
     (await db.query<{ id: string }>("SELECT id FROM project.project")).rows.map((r) =>
@@ -77,7 +78,7 @@ export async function importPurchaseOrders(
   for (const r of m.rows) mapping.set(r.po_id, r.project_id);
 
   const lines = await src.query<LineRow>(
-    `SELECT id, purchase_order_id, line_number, description, quantity::text, unit_cost::text,
+    `SELECT id, purchase_order_id, line_number, product_id, description, quantity::text, unit_cost::text,
             received_quantity::text, canceled_flag
        FROM production.purchase_order_line_items ORDER BY purchase_order_id, line_number NULLS LAST, id`,
   );
@@ -190,13 +191,18 @@ export async function importPurchaseOrders(
           "purchase order lines",
           "received more than ordered; capped at the ordered quantity",
         );
+      const productId = l.product_id === null ? null : (ctx.products.get(l.product_id) ?? null);
+      if (productId === null)
+        report.tally("purchase order lines", "no matching catalog product; left unlinked");
       await db.query(
-        `INSERT INTO procurement.purchase_order_line (id, po_id, description, quantity, unit_cost, sort_order)
+        `INSERT INTO procurement.purchase_order_line
+           (id, po_id, description, quantity, unit_cost, sort_order, product_id)
          OVERRIDING SYSTEM VALUE
-         VALUES ($1::int,$2,$3,$4,$5,$6)
+         VALUES ($1::int,$2,$3,$4,$5,$6,$7)
          ON CONFLICT (id) DO UPDATE
            SET description = EXCLUDED.description, quantity = EXCLUDED.quantity,
-               unit_cost = EXCLUDED.unit_cost, sort_order = EXCLUDED.sort_order`,
+               unit_cost = EXCLUDED.unit_cost, sort_order = EXCLUDED.sort_order,
+               product_id = COALESCE(EXCLUDED.product_id, procurement.purchase_order_line.product_id)`,
         [
           l.id,
           p.id,
@@ -204,6 +210,7 @@ export async function importPurchaseOrders(
           qty,
           Math.max(0, num(l.unit_cost)),
           l.line_number ?? n,
+          productId,
         ],
       );
       cl.written += 1;

@@ -2,6 +2,7 @@ import { type EnvironmentName, assertSafeTarget, checkWriteAccess, readMarker } 
 import { phoneExtension, toE164 } from "@hoosier/shared";
 import type pg from "pg";
 import { importAgreements } from "./agreements.js";
+import { importProducts } from "./catalog.js";
 import { BILLING_METHODS, clean, num } from "./mappings.js";
 import { importPurchaseOrders } from "./procurement.js";
 import { ImportReport } from "./report.js";
@@ -42,6 +43,7 @@ export interface Reconciliation {
   phases: { source: number; target: number };
   agreements: { source: number; target: number };
   agreementAdditions: { source: number; target: number };
+  products: { source: number; target: number };
 }
 
 const BILLABLE: Record<string, string> = {
@@ -103,8 +105,9 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
       contacts,
     });
     await importTimeEntries(source, client, report, { members, companies, projectTicketIds });
-    await importAgreements(source, client, report, { companies });
-    await importPurchaseOrders(source, client, report, { companies });
+    const products = await importProducts(source, client, report, { companies });
+    await importAgreements(source, client, report, { companies, products });
+    await importPurchaseOrders(source, client, report, { companies, products });
     await importScheduleEntries(source, client, report, { members });
     await resetSequences(source, client);
     const reconciliation = await reconcile(source, client);
@@ -1475,8 +1478,10 @@ async function reconcile(src: pg.Pool, db: pg.PoolClient): Promise<Reconciliatio
     phases: string;
     agreements: string;
     additions: string;
+    products: string;
   }>(
     `SELECT (SELECT count(*) FROM production.opportunities) AS opps,
+            (SELECT count(*) FROM production.catalog_items) AS products,
             (SELECT count(*) FROM production.projects) AS projects,
             (SELECT count(*) FROM production.project_phases) AS phases,
             (SELECT count(*) FROM production.agreements) AS agreements,
@@ -1495,8 +1500,10 @@ async function reconcile(src: pg.Pool, db: pg.PoolClient): Promise<Reconciliatio
     phases: string;
     agreements: string;
     additions: string;
+    products: string;
   }>(
     `SELECT (SELECT count(*) FROM sales.opportunity WHERE legacy_cw_opportunity_id IS NOT NULL) AS opps,
+            (SELECT count(*) FROM catalog.product WHERE legacy_cw_catalog_id IS NOT NULL) AS products,
             (SELECT count(*) FROM project.project WHERE legacy_cw_project_id IS NOT NULL) AS projects,
             (SELECT count(*) FROM project.phase WHERE legacy_cw_phase_id IS NOT NULL) AS phases,
             (SELECT count(*) FROM billing.agreement WHERE legacy_cw_agreement_id IS NOT NULL) AS agreements,
@@ -1516,5 +1523,6 @@ async function reconcile(src: pg.Pool, db: pg.PoolClient): Promise<Reconciliatio
     phases: { source: Number(a?.phases), target: Number(b?.phases) },
     agreements: { source: Number(a?.agreements), target: Number(b?.agreements) },
     agreementAdditions: { source: Number(a?.additions), target: Number(b?.additions) },
+    products: { source: Number(a?.products), target: Number(b?.products) },
   };
 }

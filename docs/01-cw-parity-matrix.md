@@ -29,7 +29,7 @@ Milestones are defined in [07-roadmap.md](07-roadmap.md).
 | Capability | CW evidence | Proposed handling | Milestone | Status |
 |---|---|---|---|---|
 | Opportunities and CPQ quotes | opportunities 6,211; quotes 5,540; quote items 122,074 | Native opportunities and quoting; also retires CW Sell | M4 | **decision** |
-| Product catalog and pricing | catalog items 2,760; products 72,766 | `catalog.product`, automated distributor price updates | M1 (catalog), M4 (automation) | schema |
+| Product catalog and pricing | catalog items 2,760; products 72,766 | `catalog.product` is the master catalog; screens, then automated distributor price updates | M1 (catalog), M4 (automation) | imported; screens pending |
 | Purchase orders and receiving | POs 7,154; PO lines 13,481 | `procurement.*`, linked to projects and invoices | M4 | **decision** |
 | Configurations (assets) | configurations 31 | Light asset register per site; low current use | M3 | planned |
 | Activities / CRM tasks | activities 49,335 | Tasks and activity log on companies/opportunities | M4 | planned |

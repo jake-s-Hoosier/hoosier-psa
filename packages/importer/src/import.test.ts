@@ -302,6 +302,26 @@ suite("import (integration)", () => {
         (404, 303, 'Y', 'Ended in CW', 1, 25, 5, 'Billable', false, '2025-03-01', NULL, NULL, 'Inactive', '2025-09-09 08:00'),
         (405, 9999, 'Z', 'Orphan', 1, 1, 0, 'Billable', false, '2025-03-01', NULL, NULL, 'Active', NULL),
         (406, 304, 'W', 'Cancelled line', 1, 10, 0, 'Billable', false, '2025-01-01', NULL, '2025-04-15', 'Active', NULL);
+      UPDATE production.agreement_additions SET product_id = 5002 WHERE id = 400;
+      CREATE TABLE production.catalog_items (id int PRIMARY KEY, identifier text, description text,
+        inactive_flag boolean, product_class text, serialized_flag boolean, phase_product_flag boolean,
+        unit_of_measure_name text, min_stock_level numeric, reorder_level numeric, price numeric, cost numeric,
+        price_attribute text, taxable_flag boolean, drop_ship_flag boolean, special_order_flag boolean,
+        customer_description text, manufacturer_name text, manufacturer_part_number text, vendor_id int,
+        vendor_sku text, notes text, category_id int, category_name text, subcategory_id int,
+        subcategory_name text);
+      INSERT INTO production.catalog_items (id, identifier, description, inactive_flag, product_class,
+        serialized_flag, unit_of_measure_name, price, cost, price_attribute, taxable_flag, manufacturer_name,
+        manufacturer_part_number, vendor_id, vendor_sku, category_id, category_name, subcategory_id,
+        subcategory_name) VALUES
+        (5000, 'CAM-4MP', '4MP camera', false, 'Inventory', true, 'Each', 200, 120, NULL, true, 'Acme',
+          'A-4', 10, 'V-4', 15, 'CCTV Parts', 60, 'Cable'),
+        (5001, 'OLD-CABLE', 'Old cable', true, 'NonInventory', false, NULL, NULL, NULL, 'FixedFee', false,
+          NULL, NULL, 999, NULL, 3, 'Access Control Parts', 73, 'Cable'),
+        (5002, 'MON-RMR', 'Monitoring', false, 'Agreement', false, 'Month', 30, 10, NULL, false, NULL, NULL,
+          NULL, NULL, 21, 'RMR', NULL, NULL),
+        (5003, 'KIT-1', 'Door kit', false, 'Bundle', false, 'Each', 900, 500, NULL, true, NULL, NULL,
+          NULL, NULL, 3, 'Access Control Parts', NULL, NULL);
       CREATE TABLE production.purchase_orders (id int PRIMARY KEY, po_number text, po_date date, vendor_id int,
         status text, shipping_total numeric, tracking_number text, closed_flag boolean, date_closed date,
         last_updated timestamp);
@@ -317,10 +337,10 @@ suite("import (integration)", () => {
         line_number int, product_id int, description text, quantity numeric, unit_cost numeric,
         received_quantity numeric, canceled_flag boolean);
       INSERT INTO production.purchase_order_line_items VALUES
-        (9000, 900, 1, NULL, 'Camera', 4, 100, 1, false),
+        (9000, 900, 1, 5000, 'Camera', 4, 100, 1, false),
         (9001, 900, 2, NULL, 'Cancelled thing', 1, 5, 0, true),
         (9002, 901, 1, NULL, 'Switch', 2, 50, 2, false),
-        (9003, 902, 1, NULL, 'Cable', 10, 1, 10, false),
+        (9003, 902, 1, 5001, 'Cable', 10, 1, 10, false),
         (9004, 903, 1, NULL, 'Lens', 3, 20, 1, false),
         (9005, 903, 2, NULL, 'Over received', 1, 5, 4, false);
       CREATE TABLE production.po_project_mapping (id int PRIMARY KEY, po_id int, project_id int, notes text,
@@ -834,6 +854,68 @@ suite("import (integration)", () => {
     await expect(
       target.query("UPDATE billing.agreement_addition SET unit_price = 1 WHERE id = 400"),
     ).rejects.toThrow(/not edited in place/);
+  });
+
+  it("imports the whole product catalog and links agreement and purchase order lines to it", async () => {
+    const { report, reconciliation } = await run();
+    expect(report.counts.products).toMatchObject({ read: 4, written: 4, skipped: 0 });
+    expect(reconciliation.products).toEqual({ source: 4, target: 4 });
+    const rows = (
+      await target.query(
+        `SELECT p.identifier::text AS identifier, p.kind, p.is_active, p.is_recurring, p.is_serialized,
+                p.unit_price::float AS price, p.price_method, v.legacy_cw_company_id AS vendor,
+                c.name::text AS category, top.name::text AS parent
+           FROM catalog.product p
+           JOIN catalog.product_category c ON c.id = p.category_id
+           LEFT JOIN catalog.product_category top ON top.id = c.parent_id
+           LEFT JOIN crm.company v ON v.id = p.vendor_company_id
+          WHERE p.legacy_cw_catalog_id >= 5000 ORDER BY p.legacy_cw_catalog_id`,
+      )
+    ).rows;
+    expect(rows[0]).toMatchObject({
+      identifier: "CAM-4MP",
+      kind: "inventory",
+      is_serialized: true,
+      price: 200,
+      vendor: 10,
+      category: "Cable",
+      parent: "CCTV Parts",
+    });
+    // Inactive items come over, and the same subcategory name lives under two categories.
+    expect(rows[1]).toMatchObject({
+      is_active: false,
+      price: 0,
+      price_method: "fixed_fee",
+      vendor: null,
+      category: "Cable",
+      parent: "Access Control Parts",
+    });
+    expect(rows[2]).toMatchObject({ kind: "agreement", is_recurring: true, parent: null });
+    expect(rows[3]).toMatchObject({ kind: "bundle", category: "Access Control Parts" });
+
+    const line = await target.query(
+      `SELECT p.identifier::text AS identifier FROM procurement.purchase_order_line l
+         LEFT JOIN catalog.product p ON p.id = l.product_id WHERE l.id IN (9000, 9002) ORDER BY l.id`,
+    );
+    expect(line.rows).toEqual([{ identifier: "CAM-4MP" }, { identifier: null }]);
+    const addition = await target.query(
+      `SELECT p.identifier::text AS identifier FROM billing.agreement_addition a
+         LEFT JOIN catalog.product p ON p.id = a.product_id WHERE a.id = 400`,
+    );
+    expect(addition.rows).toEqual([{ identifier: "MON-RMR" }]);
+
+    // A second run refreshes from CW but keeps the PSA-only QuickBooks item name.
+    await target.query(
+      "UPDATE catalog.product SET qb_item_full_name = 'CAMS' WHERE legacy_cw_catalog_id = 5000",
+    );
+    await srcAdmin.query("UPDATE production.catalog_items SET price = 250 WHERE id = 5000");
+    await run();
+    const again = await target.query(
+      `SELECT unit_price::float AS price, qb_item_full_name,
+              (SELECT count(*)::int FROM catalog.product_category) AS categories
+         FROM catalog.product WHERE legacy_cw_catalog_id = 5000`,
+    );
+    expect(again.rows[0]).toEqual({ price: 250, qb_item_full_name: "CAMS", categories: 5 });
   });
 
   it("imports purchase orders with their status read from what arrived, receipts, and project links", async () => {

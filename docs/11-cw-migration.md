@@ -49,9 +49,11 @@ happens in dev or in clearly marked test records that the nightly re-import remo
 | `projects` | `project.project` | Ids preserved. Status from the numbered CW status (`1.x` waiting on parts or paperwork becomes planning; `2`-`3` open; `5` on hold; `7` ready to invoice; `8` closed; `9` canceled). Manager matched by name to a staff member. `* MUST CHANGE` project types are left empty. No billing method becomes actual rates. |
 | `project_phases` | `project.phase` | Ids preserved. Sub-phases are flattened into the project's list; ordered by WBS code as numbers (2 before 10); a repeated name gets its WBS code or id added. Only separately billed phases keep a billing method. |
 | `agreements` | `billing.agreement` (types: `billing.agreement_type`) | Ids preserved; types matched on their CW id (a starter type with the same name is adopted). Retired "zDNU-Yearly" cycle becomes annual; a missing cycle becomes monthly; both are flagged. CW keeps no cancel date, so a cancelled agreement's end date (else last update) is used. Coverage (block hours, unlimited) is not mapped and is flagged for hand entry. |
-| `agreement_additions` | `billing.agreement_addition` | Ids preserved. **Priced per bill cycle in CW, divided to the PSA's monthly price** (price and cost). A line ends on its own cancel date, else when its agreement was cancelled, else (Inactive/Expired) the agreement end or last update date. Do Not Bill, zero-quantity and negative-price lines are skipped with an exception. The catalog product and cost vendor are not in the mirror and are linked by hand. |
+| `agreement_additions` | `billing.agreement_addition` | Ids preserved. **Priced per bill cycle in CW, divided to the PSA's monthly price** (price and cost). A line ends on its own cancel date, else when its agreement was cancelled, else (Inactive/Expired) the agreement end or last update date. Do Not Bill, zero-quantity and negative-price lines are skipped with an exception. Linked to the imported catalog product. The cost vendor is not in the mirror and is linked by hand. |
 | `agreements`, `agreement_additions` | `agreement.*` (M2) | cancelled and effective dates preserved |
 | `invoices`, `invoice_line_items` | `billing.*` (M2) | invoice numbers preserved; mirror has partial line detail, so history before cutover is imported at invoice level where lines are missing |
+
+| `catalog_items` | `catalog.product`, `catalog.product_category` | Every item, inactive included; CW category and subcategory become a two-level tree. Keyed on `legacy_cw_catalog_id`. CW is the master until go-live, so a re-import overwrites; `qb_item_full_name` is never touched. Bundle contents, price levels and serial numbers are not in the mirror. Agreement additions and purchase order lines are linked by CW catalog id |
 
 ### Known data issues to handle
 
@@ -144,4 +146,4 @@ and inactive flags from CW), tickets, ticket notes (kind precedence: description
 discussion; empty notes skipped) and time entries. Noisy, row-level problems are counted in the report
 summary rather than listed one per row.
 
-Not yet implemented: agreements, invoices, projects, products and the rest of the catalog.
+Also imported: the product catalog (see the mapping table above). Not yet implemented: invoices.

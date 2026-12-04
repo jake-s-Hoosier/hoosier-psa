@@ -5,6 +5,13 @@ the first production release.
 
 ## [Unreleased]
 
+### Changed
+- Hoosier PSA holds the master product catalog. The catalog tables gain manufacturer, vendor SKU, customer
+  description, notes, serialized, drop-ship, special-order, phase-product, stock levels, price method and the
+  bundle kind; category names may repeat under different parents (migration 0028).
+- Importer: the whole CW catalog, inactive items included, with categories and subcategories. Agreement additions
+  and purchase order lines are linked to their products. QuickBooks item names are left for hand mapping.
+
 ### Fixed
 - Importer, found by the first dry run against the real mirror: starter priorities and the Email source are adopted
   instead of duplicated; duplicate status and ticket-type names on a board are renamed; ticket assignees match by full
