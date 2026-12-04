@@ -52,6 +52,9 @@ Staff sign in with a local password and an authenticator-app code ([ADR 0010](ad
 - **Where grants come from.** A role's rows in `iam.role_permission` once an administrator has set any;
   otherwise the system role's defaults in code, so a fresh or read-only (shadow) database works without a
   seeding step. A member's permissions are the union over their roles. Keys no longer in code are ignored.
+- **Unit cost.** The catalog screens, product search and product history send unit cost only with
+  `catalog.cost.read` (Administrator, Manager, Billing by default). Agreement, order, purchase order and ticket
+  charge responses still carry their own line costs under their own permissions.
 - **Own versus all.** Time entries: `read_own` / `write_own` for yourself, `read_all` / `write_all` for others
   (listing another member's time needs `read_all`; removing another member's entry needs `write_all`).
 - **Separation of duties.** Approving time needs `timekeeping.time.approve`, and nobody can approve their own

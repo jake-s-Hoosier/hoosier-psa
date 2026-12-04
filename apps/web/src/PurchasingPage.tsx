@@ -594,7 +594,7 @@ function AddLine(props: {
             onChange={(e) => {
               const p = found.find((f) => f.id === Number(e.target.value)) ?? null;
               setProduct(p);
-              if (p) setCost(Number(p.unitCost).toString());
+              if (p?.unitCost !== undefined) setCost(Number(p.unitCost).toString());
             }}
           >
             {found.map((p) => (

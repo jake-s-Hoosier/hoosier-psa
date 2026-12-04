@@ -4,6 +4,7 @@ import { AdminPage } from "./AdminPage";
 import { AgreementsPage } from "./AgreementsPage";
 import { BillingPage } from "./BillingPage";
 import { Brand, brandForPage } from "./Brand";
+import { CatalogPage } from "./CatalogPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { CompanyPage } from "./CompanyPage";
 import { DispatchPage } from "./DispatchPage";
@@ -44,6 +45,7 @@ const NAV = [
   { id: "myday", label: "My day", ready: true, perm: "dispatch.read" },
   { id: "dispatch", label: "Dispatch", ready: true, perm: "dispatch.read" },
   { id: "projects", label: "Projects", ready: true, perm: "project.read" },
+  { id: "catalog", label: "Products", ready: true, perm: "catalog.product.read" },
   { id: "purchasing", label: "Purchasing", ready: true, perm: "procurement.read" },
   { id: "agreements", label: "Agreements", ready: true, perm: "billing.agreement.read" },
   { id: "billing", label: "Billing", ready: true, perm: "billing.invoice.read" },
@@ -296,6 +298,9 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
           )}
           {page === "billing" && can("billing.invoice.read") && (
             <BillingPage can={can} routeId={route.id} />
+          )}
+          {page === "catalog" && can("catalog.product.read") && (
+            <CatalogPage can={can} routeId={route.id} />
           )}
           {page === "purchasing" && can("procurement.read") && (
             <PurchasingPage

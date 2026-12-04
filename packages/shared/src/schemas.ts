@@ -379,7 +379,8 @@ export interface ProductChoice {
   identifier: string;
   description: string;
   unitPrice: string;
-  unitCost: string;
+  /** Absent unless the viewer may see cost. */
+  unitCost?: string;
   taxable: boolean;
 }
 

@@ -43,7 +43,11 @@ import type {
   Phase,
   PhaseCreate,
   PhaseUpdate,
+  Product,
   ProductChoice,
+  ProductCreate,
+  ProductOptions,
+  ProductUpdate,
   Project,
   ProjectBilling,
   ProjectBillingMode,
@@ -402,6 +406,15 @@ export const addCharge = (
 ) => request<TicketCharge>("POST", `/api/v1/tickets/${ticketId}/charges`, body);
 export const deleteCharge = (ticketId: number, id: number) =>
   request<undefined>("DELETE", `/api/v1/tickets/${ticketId}/charges/${id}`);
+export const listProducts = (params: URLSearchParams, signal?: AbortSignal) =>
+  get<ListResponse<Product>>(`/api/v1/products?${params}`, signal);
+export const getProductOptions = () => get<ProductOptions>("/api/v1/products/options");
+export const getProduct = (id: number, signal?: AbortSignal) =>
+  get<Product>(`/api/v1/products/${id}`, signal);
+export const createProduct = (body: ProductCreate) =>
+  request<Product>("POST", "/api/v1/products", body);
+export const updateProduct = (id: number, body: ProductUpdate) =>
+  request<Product>("PATCH", `/api/v1/products/${id}`, body);
 export const searchProducts = (q: string) =>
   get<{ items: ProductChoice[] }>(`/api/v1/lookups/products?q=${encodeURIComponent(q)}`);
 
@@ -1061,6 +1074,7 @@ export interface AuditEntry {
   changes: Array<{ field: string; from: string | null; to: string | null }>;
 }
 export type AuditEntity =
+  | "product"
   | "company"
   | "ticket"
   | "project"

@@ -12,6 +12,7 @@ interface Entity {
 }
 
 export const AUDIT_ENTITIES: Record<string, Entity> = {
+  product: { table: "catalog.product", children: [] },
   company: {
     table: "crm.company",
     children: [
@@ -136,6 +137,8 @@ export const auditRoutes: FastifyPluginAsync = async (app) => {
         params,
       );
 
+      // Cost stays hidden in history too.
+      const hidden = req.permissions.has("catalog.cost.read") ? null : "unit_cost";
       const labels = new Map(entity.children.map((c) => [c.table, c.label]));
       return {
         items: rows.map((r) => ({
@@ -148,11 +151,13 @@ export const auditRoutes: FastifyPluginAsync = async (app) => {
           label: labelOf(r.new_row ?? r.old_row),
           changes:
             r.action === "UPDATE"
-              ? (r.changed ?? []).map((col) => ({
-                  field: col,
-                  from: show(r.old_row?.[col]),
-                  to: show(r.new_row?.[col]),
-                }))
+              ? (r.changed ?? [])
+                  .filter((col) => !(r.table_name === "catalog.product" && col === hidden))
+                  .map((col) => ({
+                    field: col,
+                    from: show(r.old_row?.[col]),
+                    to: show(r.new_row?.[col]),
+                  }))
               : [],
         })),
       };

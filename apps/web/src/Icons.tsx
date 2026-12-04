@@ -46,6 +46,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.5h8A1.5 1.5 0 0 1 20.5 10v8A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z" />
     </>
   ),
+  catalog: (
+    <>
+      <path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z" />
+      <path d="M3.5 8L12 12.5 20.5 8M12 12.5v8" />
+    </>
+  ),
   purchasing: (
     <>
       <path d="M3 4h2.4l2 10.5h10.2L20 7.5H6.2" />

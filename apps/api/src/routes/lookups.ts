@@ -28,7 +28,7 @@ export const lookupRoutes: FastifyPluginAsync = async (app) => {
         identifier: r.identifier,
         description: r.description,
         unitPrice: r.unit_price,
-        unitCost: r.unit_cost,
+        ...(req.permissions.has("catalog.cost.read") ? { unitCost: r.unit_cost } : {}),
         taxable: r.is_taxable,
       })),
     };

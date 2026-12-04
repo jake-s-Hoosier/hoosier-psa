@@ -5,6 +5,11 @@ the first production release.
 
 ## [Unreleased]
 
+### Added
+- Products screen: search and filter the catalog, view, add and edit products, with change history.
+  New permissions `catalog.product.read` (all roles) and `catalog.cost.read` (Administrator, Manager,
+  Billing); product search no longer returns unit cost without the latter.
+
 ### Changed
 - Importer: products get their QuickBooks item name when the identifier equals an active item, and hand
   decisions are read from a mapping file named by `QB_ITEM_MAP`.

@@ -41,6 +41,8 @@ export const PERMISSIONS = {
   "billing.payment.write": "Record payments, apply them to invoices, and void them",
   "billing.credit.read": "View credit memos",
   "billing.credit.write": "Issue credit memos, apply them to invoices, and void them",
+  "catalog.product.read": "View the product catalog",
+  "catalog.cost.read": "See product unit cost",
   "catalog.manage": "Maintain products, rate cards, tax codes and terms",
   "iam.manage": "Manage members, roles and permissions",
   "system.audit.read": "Read the audit log",
@@ -56,6 +58,8 @@ export function isPermissionKey(value: string): value is PermissionKey {
 export const DEFAULT_ROLE_GRANTS: Record<string, readonly PermissionKey[]> = {
   Administrator: Object.keys(PERMISSIONS) as PermissionKey[],
   Manager: [
+    "catalog.product.read",
+    "catalog.cost.read",
     "reports.read",
     "dispatch.read",
     "dispatch.write",
@@ -89,6 +93,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, readonly PermissionKey[]> = {
     "system.audit.read",
   ],
   Dispatcher: [
+    "catalog.product.read",
     "procurement.read",
     "procurement.receive",
     "dispatch.read",
@@ -101,6 +106,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, readonly PermissionKey[]> = {
     "timekeeping.time.write_own",
   ],
   Technician: [
+    "catalog.product.read",
     "dispatch.read",
     "dispatch.update_own",
     "crm.company.read",
@@ -111,6 +117,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, readonly PermissionKey[]> = {
     "timekeeping.time.write_own",
   ],
   Sales: [
+    "catalog.product.read",
     "procurement.read",
     "crm.company.read",
     "crm.company.write",
@@ -123,6 +130,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, readonly PermissionKey[]> = {
     "billing.agreement.read",
   ],
   Billing: [
+    "catalog.product.read",
+    "catalog.cost.read",
     "procurement.read",
     "procurement.write",
     "procurement.receive",
