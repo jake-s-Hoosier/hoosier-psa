@@ -16,6 +16,7 @@ import {
   stageSortOrder,
   wbsSortKey,
 } from "./mappings.js";
+import { parseQbItemMap } from "./qb-items.js";
 import { createSourcePool } from "./source.js";
 
 describe("prioritySortOrder", () => {
@@ -322,6 +323,10 @@ suite("import (integration)", () => {
           NULL, NULL, 21, 'RMR', NULL, NULL),
         (5003, 'KIT-1', 'Door kit', false, 'Bundle', false, 'Each', 900, 500, NULL, true, NULL, NULL,
           NULL, NULL, 3, 'Access Control Parts', NULL, NULL);
+      CREATE TABLE production.qb_items ("FullName" text, "Type" text, "IsActive" boolean);
+      INSERT INTO production.qb_items VALUES
+        ('cam-4mp', 'ItemInventory', true), ('MON-RMR', 'ItemService', false), ('KIT-1', 'ItemGroup', true),
+        ('MONITORING', 'ItemService', true);
       CREATE TABLE production.purchase_orders (id int PRIMARY KEY, po_number text, po_date date, vendor_id int,
         status text, shipping_total numeric, tracking_number text, closed_flag boolean, date_closed date,
         last_updated timestamp);
@@ -916,6 +921,41 @@ suite("import (integration)", () => {
          FROM catalog.product WHERE legacy_cw_catalog_id = 5000`,
     );
     expect(again.rows[0]).toEqual({ price: 250, qb_item_full_name: "CAMS", categories: 5 });
+  });
+
+  it("names QuickBooks items by exact identifier, then applies the reviewed mapping file", async () => {
+    await run();
+    const names = async () =>
+      (
+        await target.query(
+          "SELECT legacy_cw_catalog_id AS id, qb_item_full_name AS item FROM catalog.product WHERE legacy_cw_catalog_id >= 5000 ORDER BY 1",
+        )
+      ).rows;
+    await target.query("UPDATE catalog.product SET qb_item_full_name = NULL");
+    await run();
+    // Case differs but matches; an inactive item and an item group are not used.
+    expect(await names()).toEqual([
+      { id: 5000, item: "cam-4mp" },
+      { id: 5001, item: null },
+      { id: 5002, item: null },
+      { id: 5003, item: null },
+    ]);
+
+    const qbItemMap = parseQbItemMap(
+      'CW id,Description,QuickBooks item\r\n5002,"Monitoring, monthly",monitoring\r\n5003,Kit,No Such Item\r\n5001,Cable,\r\n',
+    );
+    const { report } = await runImport({
+      source,
+      target,
+      targetUrl,
+      appEnv: "shadow",
+      dryRun: false,
+      qbItemMap,
+    });
+    expect((await names()).map((r) => r.item)).toEqual(["cam-4mp", null, "MONITORING", null]);
+    expect(report.exceptions.filter((e) => e.entity === "QuickBooks items")).toMatchObject([
+      { sourceId: 5003 },
+    ]);
   });
 
   it("imports purchase orders with their status read from what arrived, receipts, and project links", async () => {

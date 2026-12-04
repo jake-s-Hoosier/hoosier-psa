@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { isEnvironmentName } from "@hoosier/db";
 import pg from "pg";
 import { runImport } from "./import.js";
+import { parseQbItemMap } from "./qb-items.js";
 import { createSourcePool } from "./source.js";
 
 /**
@@ -19,6 +21,9 @@ async function main(): Promise<void> {
   if (!isEnvironmentName(appEnv)) throw new Error(`Unknown APP_ENV "${appEnv}"`);
   const dryRun = process.argv.includes("--dry-run");
 
+  const mapFile = process.env.QB_ITEM_MAP;
+  const qbItemMap = mapFile ? parseQbItemMap(readFileSync(mapFile, "utf8")) : undefined;
+
   const source = createSourcePool(sourceUrl, targetUrl);
   const target = new pg.Pool({ connectionString: targetUrl, max: 2 });
   try {
@@ -28,6 +33,7 @@ async function main(): Promise<void> {
       targetUrl,
       appEnv,
       dryRun,
+      qbItemMap,
     });
     console.log(JSON.stringify({ dryRun, counts: report.counts, reconciliation }, null, 2));
     console.log(`\nException summary (${report.totalExceptions} total):`);

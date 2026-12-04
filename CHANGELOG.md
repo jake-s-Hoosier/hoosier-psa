@@ -6,6 +6,8 @@ the first production release.
 ## [Unreleased]
 
 ### Changed
+- Importer: products get their QuickBooks item name when the identifier equals an active item, and hand
+  decisions are read from a mapping file named by `QB_ITEM_MAP`.
 - Hoosier PSA holds the master product catalog. The catalog tables gain manufacturer, vendor SKU, customer
   description, notes, serialized, drop-ship, special-order, phase-product, stock levels, price method and the
   bundle kind; category names may repeat under different parents (migration 0028).

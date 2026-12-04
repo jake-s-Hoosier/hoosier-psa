@@ -5,6 +5,7 @@ import { importAgreements } from "./agreements.js";
 import { importProducts } from "./catalog.js";
 import { BILLING_METHODS, clean, num } from "./mappings.js";
 import { importPurchaseOrders } from "./procurement.js";
+import { matchQuickBooksItems } from "./qb-items.js";
 import { ImportReport } from "./report.js";
 import { importSalesAndProjects } from "./sales-projects.js";
 
@@ -26,6 +27,8 @@ export interface ImportOptions {
   appEnv: EnvironmentName;
   /** Run everything, report, then roll back so nothing is written. */
   dryRun: boolean;
+  /** Hand-reviewed CW catalog id to QuickBooks item name (see qb-items.ts). */
+  qbItemMap?: Map<number, string>;
 }
 
 export interface ImportResult {
@@ -106,6 +109,7 @@ export async function runImport(opts: ImportOptions): Promise<ImportResult> {
     });
     await importTimeEntries(source, client, report, { members, companies, projectTicketIds });
     const products = await importProducts(source, client, report, { companies });
+    await matchQuickBooksItems(source, client, report, opts.qbItemMap);
     await importAgreements(source, client, report, { companies, products });
     await importPurchaseOrders(source, client, report, { companies, products });
     await importScheduleEntries(source, client, report, { members });

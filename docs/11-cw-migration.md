@@ -53,7 +53,7 @@ happens in dev or in clearly marked test records that the nightly re-import remo
 | `agreements`, `agreement_additions` | `agreement.*` (M2) | cancelled and effective dates preserved |
 | `invoices`, `invoice_line_items` | `billing.*` (M2) | invoice numbers preserved; mirror has partial line detail, so history before cutover is imported at invoice level where lines are missing |
 
-| `catalog_items` | `catalog.product`, `catalog.product_category` | Every item, inactive included; CW category and subcategory become a two-level tree. Keyed on `legacy_cw_catalog_id`. CW is the master until go-live, so a re-import overwrites; `qb_item_full_name` is never touched. Bundle contents, price levels and serial numbers are not in the mirror. Agreement additions and purchase order lines are linked by CW catalog id |
+| `catalog_items` | `catalog.product`, `catalog.product_category` | Every item, inactive included; CW category and subcategory become a two-level tree. Keyed on `legacy_cw_catalog_id`. CW is the master until go-live, so a re-import overwrites; `qb_item_full_name` is filled when empty from an active QuickBooks item with the same name as the identifier; the CSV named by `QB_ITEM_MAP` (columns "CW id", "QuickBooks item") holds hand decisions and wins. The file stays on the server, not in the repository. Bundle contents, price levels and serial numbers are not in the mirror. Agreement additions and purchase order lines are linked by CW catalog id |
 
 ### Known data issues to handle
 
