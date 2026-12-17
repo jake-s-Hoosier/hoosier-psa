@@ -14,8 +14,10 @@ import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable"
 import { HistoryPanel } from "./HistoryPanel";
 import { OrdersPanel } from "./OrdersUI";
 import { Pill } from "./Pill";
+import { PipelinesPanel } from "./PipelinesPanel";
 import {
   type Lookups,
+  type SalesPipeline,
   createActivity,
   createExternalRef,
   createOpportunity,
@@ -27,6 +29,7 @@ import {
   listCompanies,
   listExternalRefs,
   listOpportunities,
+  listSalesPipelines,
   listSalesStages,
   updateActivity,
   updateOpportunity,
@@ -131,6 +134,9 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
   const [state, setState] = useState<"open" | "won" | "lost" | "all">("open");
   const [stageId, setStageId] = useState(0);
   const [stages, setStages] = useState<SalesStage[]>([]);
+  const [pipelines, setPipelines] = useState<SalesPipeline[]>([]);
+  const [pipelineId, setPipelineId] = useState(0);
+  const [managing, setManaging] = useState(false);
   const [items, setItems] = useState<Opportunity[] | null>(null);
   const [pipeline, setPipeline] = useState<Awaited<ReturnType<typeof getPipeline>>["items"]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -138,11 +144,17 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
   const view = useTableView("opportunities", oppColumns);
   const { sort: sortKey, dir: sortDir } = view.sort;
 
-  useEffect(() => {
+  const loadSetup = useCallback(() => {
     listSalesStages()
       .then((r) => setStages(r.items))
       .catch(() => {});
+    listSalesPipelines()
+      .then((r) => setPipelines(r.items.filter((p) => p.isActive)))
+      .catch(() => {});
   }, []);
+  useEffect(() => {
+    loadSetup();
+  }, [loadSetup]);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -153,11 +165,12 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
             q: q.trim() || undefined,
             state,
             stageId: stageId || undefined,
+            pipelineId: pipelineId || undefined,
             sort: { sort: sortKey, dir: sortDir },
           },
           ctl.signal,
         ),
-        getPipeline(ctl.signal),
+        getPipeline(ctl.signal, pipelineId || undefined),
       ])
         .then(([r, p]) => {
           setItems(r.items);
@@ -172,7 +185,7 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q, state, stageId, sortKey, sortDir]);
+  }, [q, state, stageId, pipelineId, sortKey, sortDir]);
 
   const totalWeighted = pipeline.reduce((a, p) => a + Number(p.weightedAmount), 0);
 
@@ -180,11 +193,18 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
     <>
       <div className="page-header">
         <h2>Opportunities</h2>
-        {can("sales.opportunity.write") && (
-          <button type="button" className="btn primary" onClick={() => setCreating(true)}>
-            New opportunity
-          </button>
-        )}
+        <div className="field-row">
+          {can("sales.opportunity.write") && (
+            <button type="button" className="btn" onClick={() => setManaging(true)}>
+              Pipelines
+            </button>
+          )}
+          {can("sales.opportunity.write") && (
+            <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+              New opportunity
+            </button>
+          )}
+        </div>
       </div>
       <div className="card">
         <div className="field-row">
@@ -225,6 +245,24 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
               { value: "all", label: "All" },
             ]}
           />
+          {pipelines.length > 1 && (
+            <select
+              className="input"
+              aria-label="Pipeline"
+              value={pipelineId}
+              onChange={(e) => {
+                setPipelineId(Number(e.target.value));
+                setStageId(0);
+              }}
+            >
+              <option value={0}>All pipelines</option>
+              {pipelines.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             className="input"
             aria-label="Stage"
@@ -232,11 +270,13 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
             onChange={(e) => setStageId(Number(e.target.value))}
           >
             <option value={0}>All stages</option>
-            {stages.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            {stages
+              .filter((s) => !pipelineId || s.pipelineId === pipelineId)
+              .map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
           </select>
           <ColumnPicker columns={oppColumns} view={view} />
         </div>
@@ -247,8 +287,18 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
           <DataTable columns={oppColumns} view={view} rows={items} rowKey={(o) => o.id} />
         )}
       </div>
+      {managing && (
+        <PipelinesPanel
+          onClose={() => {
+            setManaging(false);
+            loadSetup();
+          }}
+        />
+      )}
       {creating && (
         <OpportunityDialog
+          pipelines={pipelines}
+          pipelineId={pipelineId}
           onClose={() => setCreating(false)}
           onSaved={(o) => navigate(`/opportunities/${o.id}`)}
         />
@@ -264,6 +314,7 @@ function OpportunityDetail(props: {
 }) {
   const [opp, setOpp] = useState<Opportunity | null>(null);
   const [stages, setStages] = useState<SalesStage[]>([]);
+  const [pipelines, setPipelines] = useState<SalesPipeline[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -278,11 +329,13 @@ function OpportunityDetail(props: {
       getOpportunity(props.id, ctl.signal),
       listActivities(props.id, ctl.signal),
       listSalesStages(),
+      listSalesPipelines(),
     ])
-      .then(([o, a, s]) => {
+      .then(([o, a, s, pl]) => {
         setOpp(o);
         setActivities(a.items);
         setStages(s.items);
+        setPipelines(pl.items);
         setError(null);
       })
       .catch((e) => {
@@ -321,11 +374,23 @@ function OpportunityDetail(props: {
               else void moveTo(Number(e.target.value));
             }}
           >
-            {stages.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            {pipelines.length > 1
+              ? pipelines.map((p) => (
+                  <optgroup key={p.id} label={p.name}>
+                    {stages
+                      .filter((s) => s.pipelineId === p.id)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))
+              : stages.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
           </select>
         )}
       </div>
@@ -715,7 +780,13 @@ export function ExternalRefs(props: {
   );
 }
 
-function OpportunityDialog(props: { onClose: () => void; onSaved: (o: Opportunity) => void }) {
+function OpportunityDialog(props: {
+  pipelines: SalesPipeline[];
+  pipelineId: number;
+  onClose: () => void;
+  onSaved: (o: Opportunity) => void;
+}) {
+  const [pipe, setPipe] = useState(props.pipelineId);
   const [companyQuery, setCompanyQuery] = useState("");
   const [companyId, setCompanyId] = useState<number | null>(null);
   const [companies, setCompanies] = useState<Array<{ id: number; name: string }>>([]);
@@ -750,6 +821,7 @@ function OpportunityDialog(props: { onClose: () => void; onSaved: (o: Opportunit
         await createOpportunity({
           companyId: companyId as number,
           name: name.trim(),
+          pipelineId: pipe || undefined,
           expectedAmount: amount ? Number(amount) : undefined,
           expectedClose: close || undefined,
           source: source.trim() || undefined,
@@ -798,6 +870,21 @@ function OpportunityDialog(props: { onClose: () => void; onSaved: (o: Opportunit
         Name
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      {props.pipelines.length > 1 && (
+        <label>
+          Pipeline
+          <select className="input" value={pipe} onChange={(e) => setPipe(Number(e.target.value))}>
+            <option value={0}>{props.pipelines.find((p) => p.isDefault)?.name ?? "Default"}</option>
+            {props.pipelines
+              .filter((p) => !p.isDefault)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <div className="field-grid">
         <label>
           Expected amount ($)

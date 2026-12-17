@@ -633,8 +633,12 @@ export const salesOrderRoutes: FastifyPluginAsync = async (app) => {
       );
       if (o.opportunityId) {
         await client.query(
-          `UPDATE sales.opportunity SET stage_id = (SELECT id FROM sales.stage WHERE is_won AND is_active ORDER BY sort_order LIMIT 1)
-            WHERE id = $1 AND stage_id NOT IN (SELECT id FROM sales.stage WHERE is_won)`,
+          `UPDATE sales.opportunity o SET stage_id = (
+              SELECT w.id FROM sales.stage w JOIN sales.stage cur ON cur.id = o.stage_id
+               WHERE w.is_won AND w.is_active AND w.pipeline_id = cur.pipeline_id ORDER BY w.sort_order LIMIT 1)
+            WHERE o.id = $1 AND o.stage_id NOT IN (SELECT id FROM sales.stage WHERE is_won)
+              AND EXISTS (SELECT 1 FROM sales.stage w JOIN sales.stage cur ON cur.id = o.stage_id
+                           WHERE w.is_won AND w.is_active AND w.pipeline_id = cur.pipeline_id)`,
           [o.opportunityId],
         );
       }

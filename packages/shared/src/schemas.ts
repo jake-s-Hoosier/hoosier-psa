@@ -1300,6 +1300,7 @@ export interface SalesStage {
   probability: number;
   isWon: boolean;
   isLost: boolean;
+  pipelineId: number;
 }
 
 export const activityKinds = ["call", "email", "meeting", "site_visit", "note", "task"] as const;
@@ -1376,6 +1377,8 @@ export const opportunityCreateSchema = z.object({
   name: z.string().trim().min(1).max(300),
   /** Defaults to the first open stage. */
   stageId: idSchema.optional(),
+  /** Used when no stage is given: the first open stage of this pipeline (default pipeline if omitted). */
+  pipelineId: idSchema.optional(),
   ownerMemberId: idSchema.optional(),
   expectedAmount: z.number().min(0).max(1_000_000_000).optional(),
   expectedClose: isoDate.optional(),
@@ -1407,6 +1410,7 @@ export const opportunityListQuerySchema = paginationSchema.extend({
   companyId: idSchema.optional(),
   ownerMemberId: idSchema.optional(),
   stageId: idSchema.optional(),
+  pipelineId: idSchema.optional(),
   /** open = not won or lost (default) */
   state: z.enum(["open", "won", "lost", "all"]).default("open"),
 });

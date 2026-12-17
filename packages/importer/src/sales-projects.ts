@@ -88,11 +88,13 @@ async function importStages(
     await db.query(
       `UPDATE sales.stage s SET is_active = false
         WHERE s.legacy_cw_stage_id IS NULL AND NOT s.is_won AND NOT s.is_lost AND s.is_active
+          AND s.pipeline_id = (SELECT id FROM sales.pipeline WHERE is_default)
           AND NOT EXISTS (SELECT 1 FROM sales.opportunity o WHERE o.stage_id = s.id)`,
     );
   }
   const term = await db.query<{ id: string; is_won: boolean }>(
     `SELECT id, is_won FROM sales.stage WHERE (is_won OR is_lost) AND legacy_cw_stage_id IS NULL
+        AND pipeline_id = (SELECT id FROM sales.pipeline WHERE is_default)
       ORDER BY id`,
   );
   return {

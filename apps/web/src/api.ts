@@ -878,8 +878,35 @@ export const listProjectTickets = (id: number, signal?: AbortSignal) =>
   get<{ items: ProjectTicketRow[] }>(`/api/v1/projects/${id}/tickets`, signal);
 
 // ---- Sales ----
-export const listSalesStages = () => get<{ items: SalesStage[] }>("/api/v1/sales/stages");
-export const getPipeline = (signal?: AbortSignal) =>
+export interface SalesPipeline {
+  id: number;
+  name: string;
+  sortOrder: number;
+  isDefault: boolean;
+  isActive: boolean;
+  openCount: number;
+  openAmount: string;
+}
+export const listSalesStages = (pipelineId?: number) =>
+  get<{ items: SalesStage[] }>(
+    `/api/v1/sales/stages${pipelineId ? `?pipelineId=${pipelineId}` : ""}`,
+  );
+export const listSalesPipelines = () => get<{ items: SalesPipeline[] }>("/api/v1/sales/pipelines");
+export const createSalesPipeline = (body: {
+  name: string;
+  stages: Array<{ name: string; probability: number }>;
+}) => request<{ id: number }>("POST", "/api/v1/sales/pipelines", body);
+export const updateSalesPipeline = (
+  id: number,
+  body: { name?: string; isActive?: boolean; sortOrder?: number },
+) => request<{ id: number }>("PATCH", `/api/v1/sales/pipelines/${id}`, body);
+export const addPipelineStage = (id: number, body: { name: string; probability: number }) =>
+  request<{ id: number }>("POST", `/api/v1/sales/pipelines/${id}/stages`, body);
+export const updateSalesStage = (
+  id: number,
+  body: { name?: string; probability?: number; sortOrder?: number; isActive?: boolean },
+) => request<{ id: number }>("PATCH", `/api/v1/sales/stages/${id}`, body);
+export const getPipeline = (signal?: AbortSignal, pipelineId?: number) =>
   get<{
     items: Array<{
       stageId: number;
@@ -888,12 +915,13 @@ export const getPipeline = (signal?: AbortSignal) =>
       amount: string;
       weightedAmount: string;
     }>;
-  }>("/api/v1/sales/pipeline", signal);
+  }>(`/api/v1/sales/pipeline${pipelineId ? `?pipelineId=${pipelineId}` : ""}`, signal);
 export const listOpportunities = (
   p: {
     q?: string;
     state?: "open" | "won" | "lost" | "all";
     stageId?: number;
+    pipelineId?: number;
     companyId?: number;
     sort?: SortParam;
   },
@@ -903,6 +931,7 @@ export const listOpportunities = (
   withSort(params, p.sort);
   if (p.q) params.set("q", p.q);
   if (p.stageId) params.set("stageId", String(p.stageId));
+  if (p.pipelineId) params.set("pipelineId", String(p.pipelineId));
   if (p.companyId) params.set("companyId", String(p.companyId));
   return get<ListResponse<Opportunity>>(`/api/v1/sales/opportunities?${params}`, signal);
 };

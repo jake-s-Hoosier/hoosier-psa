@@ -178,7 +178,8 @@ const params = z.object({ id: idSchema });
 
 /** Sales: stages, opportunities and their activities. Mounted under /api/v1/sales. */
 export const salesRoutes: FastifyPluginAsync = async (app) => {
-  app.get("/stages", { config: { perm: "sales.opportunity.read" } }, async () => {
+  app.get("/stages", { config: { perm: "sales.opportunity.read" } }, async (req) => {
+    const { pipelineId } = z.object({ pipelineId: idSchema.optional() }).parse(req.query);
     const { rows } = await app.pool.query<{
       id: string;
       name: string;
@@ -186,8 +187,13 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
       probability: number;
       is_won: boolean;
       is_lost: boolean;
+      pipeline_id: string;
     }>(
-      "SELECT id, name::text AS name, sort_order, probability, is_won, is_lost FROM sales.stage WHERE is_active ORDER BY sort_order",
+      `SELECT s.id, s.name::text AS name, s.sort_order, s.probability, s.is_won, s.is_lost, s.pipeline_id
+         FROM sales.stage s JOIN sales.pipeline p ON p.id = s.pipeline_id
+        WHERE s.is_active AND ($1::bigint IS NULL OR s.pipeline_id = $1)
+        ORDER BY p.sort_order, p.id, s.sort_order`,
+      [pipelineId ?? null],
     );
     const items: SalesStage[] = rows.map((r) => ({
       id: Number(r.id),
@@ -196,12 +202,216 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
       probability: r.probability,
       isWon: r.is_won,
       isLost: r.is_lost,
+      pipelineId: Number(r.pipeline_id),
     }));
     return { items };
   });
 
+  // ---- Pipelines -------------------------------------------------------------------------------------------------
+  const readP = { config: { perm: "sales.opportunity.read" as const } };
+  const writeP = { config: { perm: "sales.opportunity.write" as const } };
+  const stageName = z.string().trim().min(1).max(100);
+  const probability = z.number().int().min(0).max(100);
+
+  app.get("/pipelines", readP, async () => {
+    const { rows } = await app.pool.query<{
+      id: string;
+      name: string;
+      sort_order: number;
+      is_default: boolean;
+      is_active: boolean;
+      n: string;
+      amount: string;
+    }>(
+      `SELECT p.id, p.name::text AS name, p.sort_order, p.is_default, p.is_active,
+              count(o.id) FILTER (WHERE NOT s.is_won AND NOT s.is_lost) AS n,
+              COALESCE(sum(o.expected_amount) FILTER (WHERE NOT s.is_won AND NOT s.is_lost), 0) AS amount
+         FROM sales.pipeline p
+         LEFT JOIN sales.stage s ON s.pipeline_id = p.id
+         LEFT JOIN sales.opportunity o ON o.stage_id = s.id
+        GROUP BY p.id ORDER BY p.sort_order, p.id`,
+    );
+    return {
+      items: rows.map((r) => ({
+        id: Number(r.id),
+        name: r.name,
+        sortOrder: r.sort_order,
+        isDefault: r.is_default,
+        isActive: r.is_active,
+        openCount: Number(r.n),
+        openAmount: r.amount,
+      })),
+    };
+  });
+
+  app.post("/pipelines", writeP, async (req, reply) => {
+    const body = z
+      .object({
+        name: z.string().trim().min(1).max(100),
+        stages: z
+          .array(z.object({ name: stageName, probability }))
+          .min(1)
+          .max(12),
+      })
+      .parse(req.body);
+    const names = body.stages.map((s) => s.name.toLowerCase());
+    if (new Set([...names, "won", "lost"]).size !== names.length + 2)
+      throw new HttpError(
+        422,
+        "Duplicate stage",
+        "Stage names must differ (Won and Lost are added for you)",
+      );
+    const id = await withActor(app.pool, req.memberId, async (c) => {
+      const dup = await c.query("SELECT 1 FROM sales.pipeline WHERE name = $1", [body.name]);
+      if (dup.rowCount)
+        throw new HttpError(409, "Name in use", "Another pipeline already has that name");
+      const p = await c.query<{ id: string }>(
+        `INSERT INTO sales.pipeline (name, sort_order)
+         VALUES ($1, COALESCE((SELECT max(sort_order) FROM sales.pipeline), 0) + 10) RETURNING id`,
+        [body.name],
+      );
+      const pid = Number(p.rows[0]?.id);
+      let order = 10;
+      for (const s of body.stages) {
+        await c.query(
+          "INSERT INTO sales.stage (pipeline_id, name, sort_order, probability) VALUES ($1,$2,$3,$4)",
+          [pid, s.name, order, s.probability],
+        );
+        order += 10;
+      }
+      await c.query(
+        `INSERT INTO sales.stage (pipeline_id, name, sort_order, probability, is_won, is_lost)
+         VALUES ($1,'Won',900,100,true,false), ($1,'Lost',990,0,false,true)`,
+        [pid],
+      );
+      return pid;
+    });
+    return reply.status(201).send({ id });
+  });
+
+  app.patch("/pipelines/:id", writeP, async (req) => {
+    const { id } = params.parse(req.params);
+    const body = z
+      .object({
+        name: z.string().trim().min(1).max(100).optional(),
+        isActive: z.boolean().optional(),
+        sortOrder: z.number().int().min(0).max(10000).optional(),
+      })
+      .parse(req.body);
+    await withActor(app.pool, req.memberId, async (c) => {
+      const cur = await c.query<{ is_default: boolean }>(
+        "SELECT is_default FROM sales.pipeline WHERE id = $1 FOR UPDATE",
+        [id],
+      );
+      if (!cur.rows[0]) throw new HttpError(404, "Not found", "No such pipeline");
+      if (body.isActive === false) {
+        if (cur.rows[0].is_default)
+          throw new HttpError(409, "Cannot switch off", "The default pipeline stays on");
+        const open = await c.query(
+          `SELECT 1 FROM sales.opportunity o JOIN sales.stage s ON s.id = o.stage_id
+            WHERE s.pipeline_id = $1 AND NOT s.is_won AND NOT s.is_lost LIMIT 1`,
+          [id],
+        );
+        if (open.rowCount)
+          throw new HttpError(409, "Still in use", "Move or close its open opportunities first");
+      }
+      await c.query(
+        `UPDATE sales.pipeline SET name = COALESCE($2, name), is_active = COALESCE($3, is_active),
+                sort_order = COALESCE($4, sort_order) WHERE id = $1`,
+        [id, body.name ?? null, body.isActive ?? null, body.sortOrder ?? null],
+      );
+    });
+    return { id };
+  });
+
+  app.post("/pipelines/:id/stages", writeP, async (req, reply) => {
+    const { id } = params.parse(req.params);
+    const body = z
+      .object({
+        name: stageName,
+        probability,
+        sortOrder: z.number().int().min(1).max(899).optional(),
+      })
+      .parse(req.body);
+    const sid = await withActor(app.pool, req.memberId, async (c) => {
+      const p = await c.query("SELECT 1 FROM sales.pipeline WHERE id = $1", [id]);
+      if (!p.rowCount) throw new HttpError(404, "Not found", "No such pipeline");
+      const dup = await c.query("SELECT 1 FROM sales.stage WHERE pipeline_id = $1 AND name = $2", [
+        id,
+        body.name,
+      ]);
+      if (dup.rowCount)
+        throw new HttpError(409, "Name in use", "That pipeline already has a stage with that name");
+      const r = await c.query<{ id: string }>(
+        `INSERT INTO sales.stage (pipeline_id, name, sort_order, probability)
+         VALUES ($1,$2,COALESCE($3, (SELECT COALESCE(max(sort_order), 0) + 10 FROM sales.stage
+                                       WHERE pipeline_id = $1 AND NOT is_won AND NOT is_lost)),$4) RETURNING id`,
+        [id, body.name, body.sortOrder ?? null, body.probability],
+      );
+      return Number(r.rows[0]?.id);
+    });
+    return reply.status(201).send({ id: sid });
+  });
+
+  app.patch("/stages/:id", writeP, async (req) => {
+    const { id } = params.parse(req.params);
+    const body = z
+      .object({
+        name: stageName.optional(),
+        probability: probability.optional(),
+        sortOrder: z.number().int().min(1).max(990).optional(),
+        isActive: z.boolean().optional(),
+      })
+      .parse(req.body);
+    await withActor(app.pool, req.memberId, async (c) => {
+      const cur = await c.query<{ is_won: boolean; is_lost: boolean; pipeline_id: string }>(
+        "SELECT is_won, is_lost, pipeline_id FROM sales.stage WHERE id = $1 FOR UPDATE",
+        [id],
+      );
+      const s = cur.rows[0];
+      if (!s) throw new HttpError(404, "Not found", "No such stage");
+      if ((s.is_won || s.is_lost) && (body.isActive === false || body.probability !== undefined))
+        throw new HttpError(
+          409,
+          "Fixed stage",
+          "Won and Lost stages cannot be switched off or re-weighted",
+        );
+      if (body.isActive === false) {
+        const used = await c.query("SELECT 1 FROM sales.opportunity WHERE stage_id = $1 LIMIT 1", [
+          id,
+        ]);
+        if (used.rowCount)
+          throw new HttpError(409, "Still in use", "Move its opportunities to another stage first");
+      }
+      if (body.name) {
+        const dup = await c.query(
+          "SELECT 1 FROM sales.stage WHERE pipeline_id = $1 AND name = $2 AND id <> $3",
+          [s.pipeline_id, body.name, id],
+        );
+        if (dup.rowCount)
+          throw new HttpError(
+            409,
+            "Name in use",
+            "That pipeline already has a stage with that name",
+          );
+      }
+      await c.query(
+        `UPDATE sales.stage SET name = COALESCE($2, name), probability = COALESCE($3, probability),
+                sort_order = COALESCE($4, sort_order), is_active = COALESCE($5, is_active) WHERE id = $1`,
+        [
+          id,
+          body.name ?? null,
+          body.probability ?? null,
+          body.sortOrder ?? null,
+          body.isActive ?? null,
+        ],
+      );
+    });
+    return { id };
+  });
   /** Open pipeline by stage: count, value and probability-weighted value. */
-  app.get("/pipeline", { config: { perm: "sales.opportunity.read" } }, async () => {
+  app.get("/pipeline", { config: { perm: "sales.opportunity.read" } }, async (req) => {
+    const { pipelineId } = z.object({ pipelineId: idSchema.optional() }).parse(req.query);
     const { rows } = await app.pool.query<{
       stage_id: string;
       stage: string;
@@ -213,8 +423,9 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
               COALESCE(sum(o.expected_amount), 0) AS amount,
               COALESCE(sum(round(o.expected_amount * s.probability / 100, 2)), 0) AS weighted
          FROM sales.stage s LEFT JOIN sales.opportunity o ON o.stage_id = s.id
-        WHERE s.is_active AND NOT s.is_won AND NOT s.is_lost
+        WHERE s.is_active AND NOT s.is_won AND NOT s.is_lost AND ($1::bigint IS NULL OR s.pipeline_id = $1)
         GROUP BY s.id, s.name, s.sort_order ORDER BY s.sort_order`,
+      [pipelineId ?? null],
     );
     return {
       items: rows.map((r) => ({
@@ -246,6 +457,10 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
     if (qs.stageId) {
       values.push(qs.stageId);
       where.push(`o.stage_id = $${values.length}`);
+    }
+    if (qs.pipelineId) {
+      values.push(qs.pipelineId);
+      where.push(`s.pipeline_id = $${values.length}`);
     }
     if (qs.state === "open") where.push("NOT s.is_won AND NOT s.is_lost");
     else if (qs.state === "won") where.push("s.is_won");
@@ -282,8 +497,18 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
         let stageId = body.stageId;
         if (stageId === undefined) {
           const s = await client.query<{ id: string }>(
-            "SELECT id FROM sales.stage WHERE is_active AND NOT is_won AND NOT is_lost ORDER BY sort_order LIMIT 1",
+            `SELECT s.id FROM sales.stage s
+              WHERE s.is_active AND NOT s.is_won AND NOT s.is_lost
+                AND s.pipeline_id = COALESCE($1::bigint, (SELECT id FROM sales.pipeline WHERE is_default))
+              ORDER BY s.sort_order LIMIT 1`,
+            [body.pipelineId ?? null],
           );
+          if (!s.rows[0])
+            throw new HttpError(
+              422,
+              "Invalid pipeline",
+              "That pipeline has no open stage to start in",
+            );
           stageId = Number(s.rows[0]?.id);
         }
         const { rows } = await client.query<{ id: string }>(
