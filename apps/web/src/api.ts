@@ -1503,3 +1503,72 @@ export const planAutopay = () =>
     "/api/v1/autopay/plan",
     {},
   );
+
+export interface AiaLineFigures {
+  sovLineId: number;
+  description: string;
+  scheduledValue: string;
+  previouslyBilled: string;
+  work: string;
+  stored: string;
+  thisPeriod: string;
+  completedToDate: string;
+  percentComplete: number;
+  balanceToFinish: string;
+}
+export interface AiaOverview {
+  settings: { aiaBilling: boolean; retainagePct: number; billingMethod: string };
+  contractSum: string | null;
+  sovTotal: string;
+  sovMatchesContract: boolean;
+  retainageHeld: string;
+  current: {
+    lines: AiaLineFigures[];
+    thisPeriod: string;
+    grossToDate: string;
+    retainageEarned: string;
+    retainageReleased: string;
+    retainageHeld: string;
+    currentDue: string;
+    errors: string[];
+  };
+  draft: {
+    id: number;
+    appNo: number;
+    periodTo: string;
+    retainageRelease: string;
+    notes: string | null;
+  } | null;
+  applications: {
+    id: number;
+    appNo: number;
+    periodTo: string;
+    invoiceId: number;
+    invoiceNumber: number | null;
+    invoiceStatus: string;
+    grossToDate: string;
+    retainageReleased: string;
+    retainageHeld: string;
+    currentDue: string;
+  }[];
+}
+export const getAia = (id: number, signal?: AbortSignal) =>
+  get<AiaOverview>(`/api/v1/projects/${id}/aia`, signal);
+export const setAiaSettings = (id: number, body: { aiaBilling?: boolean; retainagePct?: number }) =>
+  request<AiaOverview>("PUT", `/api/v1/projects/${id}/aia/settings`, body);
+export const addSovLine = (id: number, body: { description: string; scheduledValue: number }) =>
+  request<AiaOverview>("POST", `/api/v1/projects/${id}/aia/sov`, body);
+export const deleteSovLine = (id: number, lineId: number) =>
+  request<AiaOverview>("DELETE", `/api/v1/projects/${id}/aia/sov/${lineId}`);
+export const saveAiaDraft = (
+  id: number,
+  body: {
+    periodTo: string;
+    retainageRelease: number;
+    lines: { sovLineId: number; workThisPeriod: number; storedThisPeriod: number }[];
+  },
+) => request<AiaOverview>("PUT", `/api/v1/projects/${id}/aia/draft`, body);
+export const discardAiaDraft = (id: number) =>
+  request<AiaOverview>("DELETE", `/api/v1/projects/${id}/aia/draft`);
+export const billAiaDraft = (id: number) =>
+  request<AiaOverview & { invoiceId: number }>("POST", `/api/v1/projects/${id}/aia/draft/bill`, {});

@@ -14,6 +14,7 @@ import { Chips } from "./Chips";
 import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { HistoryPanel } from "./HistoryPanel";
 import { MilestonesPanel } from "./OrdersUI";
+import { ProjectAiaPanel } from "./ProjectAia";
 import { ProjectPlanPanel } from "./ProjectPlan";
 import { SortTable } from "./SortTable";
 import {
@@ -516,6 +517,13 @@ function ProjectDetail(props: {
             </tbody>
           </SortTable>
         )}
+      </div>
+
+      <div className="card">
+        <div className="page-header">
+          <h3>AIA progress billing</h3>
+        </div>
+        <ProjectAiaPanel projectId={props.id} canWrite={canWrite} canBill={canBill} />
       </div>
 
       <div className="card">
