@@ -210,6 +210,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
   // ---- Pipelines -------------------------------------------------------------------------------------------------
   const readP = { config: { perm: "sales.opportunity.read" as const } };
   const writeP = { config: { perm: "sales.opportunity.write" as const } };
+  const pipelineAdmin = { config: { perm: "sales.pipeline.manage" as const } };
   const stageName = z.string().trim().min(1).max(100);
   const probability = z.number().int().min(0).max(100);
 
@@ -244,7 +245,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post("/pipelines", writeP, async (req, reply) => {
+  app.post("/pipelines", pipelineAdmin, async (req, reply) => {
     const body = z
       .object({
         name: z.string().trim().min(1).max(100),
@@ -289,7 +290,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(201).send({ id });
   });
 
-  app.patch("/pipelines/:id", writeP, async (req) => {
+  app.patch("/pipelines/:id", pipelineAdmin, async (req) => {
     const { id } = params.parse(req.params);
     const body = z
       .object({
@@ -324,7 +325,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
     return { id };
   });
 
-  app.post("/pipelines/:id/stages", writeP, async (req, reply) => {
+  app.post("/pipelines/:id/stages", pipelineAdmin, async (req, reply) => {
     const { id } = params.parse(req.params);
     const body = z
       .object({
@@ -353,7 +354,7 @@ export const salesRoutes: FastifyPluginAsync = async (app) => {
     return reply.status(201).send({ id: sid });
   });
 
-  app.patch("/stages/:id", writeP, async (req) => {
+  app.patch("/stages/:id", pipelineAdmin, async (req) => {
     const { id } = params.parse(req.params);
     const body = z
       .object({

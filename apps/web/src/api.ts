@@ -1558,6 +1558,18 @@ export interface AiaLineFigures {
 export interface AiaOverview {
   settings: { aiaBilling: boolean; retainagePct: number; billingMethod: string };
   contractSum: string | null;
+  originalContract: string | null;
+  netChangeOrders: string;
+  changeOrders: {
+    id: number;
+    number: number;
+    title: string;
+    amount: string;
+    approvedOn: string;
+    sovLineNo: number;
+    addedLine: boolean;
+    changeRequestId: number | null;
+  }[];
   sovTotal: string;
   sovMatchesContract: boolean;
   retainageHeld: string;
@@ -1597,6 +1609,16 @@ export const setAiaSettings = (id: number, body: { aiaBilling?: boolean; retaina
   request<AiaOverview>("PUT", `/api/v1/projects/${id}/aia/settings`, body);
 export const addSovLine = (id: number, body: { description: string; scheduledValue: number }) =>
   request<AiaOverview>("POST", `/api/v1/projects/${id}/aia/sov`, body);
+export const addChangeOrder = (
+  id: number,
+  body: {
+    title: string;
+    amount: number;
+    sovLineId?: number;
+    approvedOn?: string;
+    changeRequestId?: number;
+  },
+) => request<AiaOverview>("POST", `/api/v1/projects/${id}/aia/change-orders`, body);
 export const deleteSovLine = (id: number, lineId: number) =>
   request<AiaOverview>("DELETE", `/api/v1/projects/${id}/aia/sov/${lineId}`);
 export const saveAiaDraft = (

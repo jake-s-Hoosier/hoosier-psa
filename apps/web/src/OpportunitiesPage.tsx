@@ -194,7 +194,7 @@ function OpportunityList({ can }: { can: (key: string) => boolean }) {
       <div className="page-header">
         <h2>Opportunities</h2>
         <div className="field-row">
-          {can("sales.opportunity.write") && (
+          {can("sales.pipeline.manage") && (
             <button type="button" className="btn" onClick={() => setManaging(true)}>
               Pipelines
             </button>

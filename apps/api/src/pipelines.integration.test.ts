@@ -218,4 +218,29 @@ suite("sales pipelines (integration)", () => {
       ).statusCode,
     ).toBe(403);
   });
+
+  it("lets sales staff work deals but keeps pipeline management to pipeline managers", async () => {
+    const writer = await one(
+      "INSERT INTO iam.member (identifier, first_name, last_name, email) VALUES ('seller','Sel','Ler','s@example.com') RETURNING id",
+    );
+    const role = await one("INSERT INTO iam.role (name) VALUES ('SalesWriter') RETURNING id");
+    await pool.query(
+      "INSERT INTO iam.role_permission (role_id, permission_key) SELECT $1, k FROM unnest(ARRAY['sales.opportunity.read','sales.opportunity.write']) AS k",
+      [role],
+    );
+    await pool.query("INSERT INTO iam.member_role (member_id, role_id) VALUES ($1, $2)", [
+      writer,
+      role,
+    ]);
+    const body = { name: "Nope", stages: [{ name: "A", probability: 1 }] };
+    expect((await call("POST", "/api/v1/sales/pipelines", body, writer)).statusCode).toBe(403);
+    expect(
+      (await call("PATCH", `/api/v1/sales/pipelines/${grantsId}`, { name: "X" }, writer))
+        .statusCode,
+    ).toBe(403);
+    expect((await call("GET", "/api/v1/sales/pipelines", undefined, writer)).statusCode).toBe(200);
+    expect(
+      (await call("POST", "/api/v1/sales/pipelines", { ...body, name: "Yes" })).statusCode,
+    ).toBe(201);
+  });
 });

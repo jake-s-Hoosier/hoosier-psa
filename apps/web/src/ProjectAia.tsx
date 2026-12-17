@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HowTo } from "./HowTo";
 import {
   type AiaOverview,
+  addChangeOrder,
   addSovLine,
   billAiaDraft,
   deleteSovLine,
@@ -34,6 +35,9 @@ export function ProjectAiaPanel(props: { projectId: number; canWrite: boolean; c
   const [periodTo, setPeriodTo] = useState(new Date().toISOString().slice(0, 10));
   const [release, setRelease] = useState("0");
   const [entries, setEntries] = useState<Record<number, Entry>>({});
+  const [coTitle, setCoTitle] = useState("");
+  const [coAmount, setCoAmount] = useState("");
+  const [coLine, setCoLine] = useState("0");
 
   const apply = useCallback((next: AiaOverview) => {
     setO(next);
@@ -430,6 +434,102 @@ export function ProjectAiaPanel(props: { projectId: number; canWrite: boolean; c
             </div>
           )}
 
+          <div className="card card-pad form-stack">
+            <strong>Change orders</strong>
+            <p className="muted small">
+              An agreed change to the contract. It changes the contract sum and the schedule of
+              values together: added work becomes a new line, a reduction comes off the line you
+              pick. Bills already made are never rewritten.
+            </p>
+            {o.changeOrders.length > 0 && (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="num">#</th>
+                    <th>Change</th>
+                    <th>Date</th>
+                    <th>Line</th>
+                    <th className="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {o.changeOrders.map((c) => (
+                    <tr key={c.id}>
+                      <td className="num">{c.number}</td>
+                      <td>{c.title}</td>
+                      <td>{c.approvedOn}</td>
+                      <td>
+                        {c.sovLineNo}
+                        {c.addedLine ? " (new)" : ""}
+                      </td>
+                      <td className="num">{usd(c.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {o.changeOrders.length > 0 && (
+              <div className="muted small">
+                Original contract {o.originalContract ? usd(o.originalContract) : ""} plus change
+                orders {usd(o.netChangeOrders)} = {o.contractSum ? usd(o.contractSum) : ""}
+              </div>
+            )}
+            {canWrite && !o.draft && (
+              <div className="field-row">
+                <input
+                  className="input"
+                  placeholder="What changed"
+                  value={coTitle}
+                  onChange={(e) => setCoTitle(e.target.value)}
+                />
+                <input
+                  className="input"
+                  style={{ width: "9rem" }}
+                  type="number"
+                  placeholder="Amount (+ or -)"
+                  value={coAmount}
+                  onChange={(e) => setCoAmount(e.target.value)}
+                />
+                <select
+                  className="input"
+                  aria-label="Line"
+                  value={coLine}
+                  onChange={(e) => setCoLine(e.target.value)}
+                >
+                  <option value="0">Add as a new line</option>
+                  {o.current.lines.map((l) => (
+                    <option key={l.sovLineId} value={l.sovLineId}>
+                      Change {l.description}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={!coTitle.trim() || !Number(coAmount)}
+                  onClick={() =>
+                    run(async () => {
+                      const r = await addChangeOrder(projectId, {
+                        title: coTitle.trim(),
+                        amount: Number(coAmount),
+                        ...(Number(coLine) ? { sovLineId: Number(coLine) } : {}),
+                      });
+                      setCoTitle("");
+                      setCoAmount("");
+                      return r;
+                    }, "Change order added. The contract sum and schedule of values moved together.")
+                  }
+                >
+                  Add change order
+                </button>
+              </div>
+            )}
+            {o.draft && (
+              <p className="muted small">
+                Bill or discard the open application before adding a change order.
+              </p>
+            )}
+          </div>
           {o.applications.length > 0 && (
             <div className="card card-pad form-stack">
               <strong>Applications billed</strong>

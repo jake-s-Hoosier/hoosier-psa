@@ -30,6 +30,19 @@ const sovInput = z.object({
   description: z.string().trim().min(1).max(300),
   scheduledValue: z.number().positive().max(100_000_000),
 });
+const changeOrderInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  amount: z
+    .number()
+    .refine((n) => n !== 0, "A change order needs an amount")
+    .refine((n) => Math.abs(n) <= 100_000_000),
+  sovLineId: idSchema.optional(),
+  approvedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+    .optional(),
+  changeRequestId: idSchema.optional(),
+});
 const draftInput = z.object({
   periodTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
   retainageRelease: money.optional(),
@@ -227,6 +240,23 @@ async function buildOverview(q: Q, projectId: number) {
       WHERE a.project_id = $1 AND a.status = 'billed' ORDER BY a.app_no`,
     [projectId],
   );
+  const cos = await q.query<{
+    id: string;
+    number: number;
+    title: string;
+    amount: string;
+    approved_on: string;
+    change_request_id: string | null;
+    line_no: number;
+    added_line: boolean;
+  }>(
+    `SELECT c.id, c.number, c.title, c.amount::text, to_char(c.approved_on, 'YYYY-MM-DD') AS approved_on,
+            c.change_request_id, s.line_no, c.added_line
+       FROM project.change_order c JOIN project.sov_line s ON s.id = c.sov_line_id
+      WHERE c.project_id = $1 ORDER BY c.number`,
+    [projectId],
+  );
+  const netChangeCents = cos.rows.reduce((s, c) => s + toCents(c.amount), 0);
   const sovTotal = sov.reduce((s, l) => s + l.scheduledCents, 0);
   const contract = p.billing_amount === null ? null : toCents(p.billing_amount);
   const entered = new Map<number, { work: number; stored: number }>();
@@ -247,6 +277,18 @@ async function buildOverview(q: Q, projectId: number) {
       billingMethod: p.billing_method,
     },
     contractSum: contract === null ? null : fromCents(contract),
+    originalContract: contract === null ? null : fromCents(contract - netChangeCents),
+    netChangeOrders: fromCents(netChangeCents),
+    changeOrders: cos.rows.map((c) => ({
+      id: Number(c.id),
+      number: c.number,
+      title: c.title,
+      amount: c.amount,
+      approvedOn: c.approved_on,
+      sovLineNo: c.line_no,
+      addedLine: c.added_line,
+      changeRequestId: c.change_request_id === null ? null : Number(c.change_request_id),
+    })),
     sovTotal: fromCents(sovTotal),
     sovMatchesContract: contract !== null && contract === sovTotal,
     retainageHeld: fromCents(prior.heldCents),
@@ -391,6 +433,119 @@ export const projectAiaRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
+  // A change order raises or lowers the contract sum and the schedule of values together.
+  app.post("/:id/aia/change-orders", write, async (req, reply) => {
+    const { id } = params.parse(req.params);
+    const b = changeOrderInput.parse(req.body);
+    const out = await withActor(app.pool, req.memberId as number, async (client) => {
+      const p = await loadProject(client, id, true);
+      requireAia(p);
+      if (p.billing_amount === null)
+        throw new HttpError(409, "Needs a fixed fee", "The project has no contract sum to change.");
+      if (await loadDraft(client, id))
+        throw new HttpError(
+          409,
+          "Application open",
+          "Bill or discard the open application before adding a change order.",
+        );
+      const cents = toCents(b.amount);
+      const n = await client.query<{ n: number }>(
+        "SELECT COALESCE(max(number), 0) + 1 AS n FROM project.change_order WHERE project_id = $1",
+        [id],
+      );
+      const number = n.rows[0]?.n ?? 1;
+      let lineId: number;
+      let added = false;
+      if (b.sovLineId !== undefined) {
+        const cur = await client.query<{ scheduled_value: string }>(
+          "SELECT scheduled_value::text FROM project.sov_line WHERE id = $1 AND project_id = $2",
+          [b.sovLineId, id],
+        );
+        if (!cur.rows[0])
+          throw new HttpError(404, "Not Found", `Line ${b.sovLineId} not found in this project`);
+        const next = toCents(cur.rows[0].scheduled_value) + cents;
+        const prior = await loadPrior(client, id, null);
+        if (next <= 0 || next < (prior.perLine.get(b.sovLineId) ?? 0))
+          throw new HttpError(
+            422,
+            "Already billed",
+            "That would take the line below what has already been billed on it.",
+          );
+        await client.query("UPDATE project.sov_line SET scheduled_value = $1 WHERE id = $2", [
+          fromCents(next),
+          b.sovLineId,
+        ]);
+        lineId = b.sovLineId;
+      } else {
+        if (cents < 0)
+          throw new HttpError(
+            422,
+            "Name the line",
+            "A reduction has to say which schedule-of-values line it reduces.",
+          );
+        const ln = await client.query<{ n: number }>(
+          "SELECT COALESCE(max(line_no), 0) + 1 AS n FROM project.sov_line WHERE project_id = $1",
+          [id],
+        );
+        const ins = await client.query<{ id: string }>(
+          "INSERT INTO project.sov_line (project_id, line_no, description, scheduled_value) VALUES ($1,$2,$3,$4) RETURNING id",
+          [id, ln.rows[0]?.n, `Change order ${number}: ${b.title}`.slice(0, 300), fromCents(cents)],
+        );
+        lineId = Number(ins.rows[0]?.id);
+        added = true;
+      }
+      if (b.changeRequestId !== undefined) {
+        const cr = await client.query<{ status: string }>(
+          "SELECT status FROM project.change_request WHERE id = $1 AND project_id = $2 FOR UPDATE",
+          [b.changeRequestId, id],
+        );
+        if (!cr.rows[0])
+          throw new HttpError(404, "Not Found", "That change request is not on this project");
+        if (cr.rows[0].status !== "approved" && cr.rows[0].status !== "implemented")
+          throw new HttpError(
+            409,
+            "Not approved",
+            "Only an approved change request can become a change order.",
+          );
+        const used = await client.query(
+          "SELECT 1 FROM project.change_order WHERE change_request_id = $1",
+          [b.changeRequestId],
+        );
+        if (used.rows[0])
+          throw new HttpError(
+            409,
+            "Already used",
+            "That change request already has a change order.",
+          );
+        await client.query(
+          "UPDATE project.change_request SET status = 'implemented' WHERE id = $1 AND status = 'approved'",
+          [b.changeRequestId],
+        );
+      }
+      await client.query(
+        `INSERT INTO project.change_order
+           (project_id, number, title, amount, sov_line_id, added_line, approved_on, change_request_id, created_by_member_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          id,
+          number,
+          b.title,
+          fromCents(cents),
+          lineId,
+          added,
+          b.approvedOn ?? today(),
+          b.changeRequestId ?? null,
+          req.memberId,
+        ],
+      );
+      await client.query(
+        "UPDATE project.project SET billing_amount = billing_amount + $1 WHERE id = $2",
+        [fromCents(cents), id],
+      );
+      return buildOverview(client, id);
+    });
+    return reply.status(201).send(out);
+  });
   // Saves (or replaces) the open pay application. Figures come back computed, with any problems listed.
   app.put("/:id/aia/draft", write, async (req) => {
     const { id } = params.parse(req.params);
@@ -626,6 +781,11 @@ export const projectAiaRoutes: FastifyPluginAsync = async (app) => {
       "SELECT name FROM crm.company WHERE id = $1",
       [p.company_id],
     );
+    const coSum = await app.pool.query<{ s: string }>(
+      "SELECT COALESCE(sum(amount), 0)::text AS s FROM project.change_order WHERE project_id = $1",
+      [id],
+    );
+    const netChange = toCents(coSum.rows[0]?.s ?? "0");
     const lineNoById = new Map(sov.map((s) => [s.id, s.lineNo]));
     const pdf = await renderAiaPdf({
       seller: sellerFromEnv(),
@@ -634,6 +794,8 @@ export const projectAiaRoutes: FastifyPluginAsync = async (app) => {
       appNo: row.app_no,
       periodTo: row.period_to,
       invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
+      originalContract: fromCents(toCents(p.billing_amount ?? "0") - netChange),
+      netChangeOrders: fromCents(netChange),
       contractSum: fromCents(sov.reduce((s, l) => s + l.scheduledCents, 0)),
       retainagePct: row.retainage_pct,
       lines: r.lines.map((l) => ({

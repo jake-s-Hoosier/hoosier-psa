@@ -20,6 +20,9 @@ export interface AiaPdfData {
   appNo: number;
   periodTo: string;
   invoiceNumber: number | null;
+  originalContract: string;
+  netChangeOrders: string;
+  /** Contract sum to date: original plus change orders. */
   contractSum: string;
   retainagePct: string;
   lines: AiaPdfLine[];
@@ -91,8 +94,8 @@ export function renderAiaPdf(d: AiaPdfData): Promise<Buffer> {
     const contract = Number(d.contractSum);
     const earned = gross - held;
     const rows: [string, string, string][] = [
-      ["1", "Original contract sum", usd(d.contractSum)],
-      ["2", "Net change by change orders", usd(0)],
+      ["1", "Original contract sum", usd(d.originalContract)],
+      ["2", "Net change by change orders", usd(d.netChangeOrders)],
       ["3", "Contract sum to date (line 1 plus 2)", usd(d.contractSum)],
       [
         "4",

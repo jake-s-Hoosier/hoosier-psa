@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   "dispatch.update_own": "Mark your own visits confirmed or completed",
   "sales.opportunity.read": "View opportunities, activities and linked quotes and designs",
   "sales.opportunity.write": "Create and change opportunities, activities and linked records",
+  "sales.pipeline.manage": "Create and change sales pipelines and their stages",
   "sales.order.read": "View sales orders and billing milestones",
   "sales.order.write":
     "Create and change sales orders and billing milestones; converting to a project also needs project.write",
