@@ -44,6 +44,8 @@ export const PERMISSIONS = {
   "catalog.product.read": "View the product catalog",
   "catalog.cost.read": "See product unit cost",
   "catalog.manage": "Maintain products, rate cards, tax codes and terms",
+  "automation.read": "View workflows, automation runs and the CRM lifecycle settings",
+  "automation.manage": "Create and change workflows, switch automation on, and run the engine",
   "iam.manage": "Manage members, roles and permissions",
   "system.audit.read": "Read the audit log",
 } as const;

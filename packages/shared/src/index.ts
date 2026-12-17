@@ -8,3 +8,4 @@ export * from "./phone.js";
 export * from "./agreements.js";
 export * from "./billing.js";
 export * from "./qbxml.js";
+export * from "./automation.js";

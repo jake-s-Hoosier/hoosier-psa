@@ -6,6 +6,10 @@ the first production release.
 ## [Unreleased]
 
 ### Added
+- Automation engine and CRM engagement prototype (migration 0029, ADR 0013, docs/13): lifecycle stages and
+  lead score on companies and contacts, a unified CRM timeline and activities, segments, and an event-driven
+  workflow engine. Off by default: event capture is disabled, workflows start disabled in dry-run, and email and
+  webhook actions are always blocked. New permissions `automation.read` and `automation.manage` (Administrator).
 - Products screen: search and filter the catalog, view, add and edit products, with change history.
   New permissions `catalog.product.read` (all roles) and `catalog.cost.read` (Administrator, Manager,
   Billing); product search no longer returns unit cost without the latter.
