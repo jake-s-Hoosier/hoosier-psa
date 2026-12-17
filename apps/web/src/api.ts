@@ -1439,3 +1439,67 @@ export const reschedulePlan = (id: number) =>
     `/api/v1/projects/${id}/plan/reschedule`,
     {},
   );
+
+export interface AutopayMethod {
+  id: number;
+  companyId: number;
+  company: string;
+  provider: string;
+  kind: "card" | "ach";
+  brand: string | null;
+  lastFour: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+  status: string;
+  isDefault: boolean;
+}
+export interface AutopayEnrolment {
+  id: number;
+  companyId: number;
+  company: string;
+  paymentMethodId: number;
+  kind: "card" | "ach";
+  brand: string | null;
+  lastFour: string | null;
+  timing: "on_posting" | "on_due_date" | "days_before_due";
+  daysBefore: number | null;
+  maxAmount: number | null;
+  status: "active" | "paused" | "canceled";
+  pausedReason: string | null;
+  authorizedByName: string;
+  authorizedAt: string;
+  authorizationSource: string;
+  authorizationNote: string | null;
+}
+export interface AutopayCharge {
+  id: number;
+  companyId: number;
+  company: string;
+  invoiceId: number;
+  invoiceNumber: number | null;
+  attempt: number;
+  scheduledFor: string;
+  amount: number;
+  status: string;
+  failureCode: string | null;
+  failureMessage: string | null;
+  paymentId: number | null;
+}
+export const listAutopayMethods = (signal?: AbortSignal) =>
+  get<{ items: AutopayMethod[] }>("/api/v1/autopay/methods", signal);
+export const listAutopayEnrolments = (signal?: AbortSignal) =>
+  get<{ items: AutopayEnrolment[] }>("/api/v1/autopay/enrolments", signal);
+export const listAutopayCharges = (signal?: AbortSignal) =>
+  get<{ items: AutopayCharge[] }>("/api/v1/autopay/charges?limit=200", signal);
+export const createAutopayMethod = (body: Record<string, unknown>) =>
+  request<{ id: number }>("POST", "/api/v1/autopay/methods", body);
+export const createAutopayEnrolment = (body: Record<string, unknown>) =>
+  request<{ id: number }>("POST", "/api/v1/autopay/enrolments", body);
+export const updateAutopayEnrolment = (id: number, body: Record<string, unknown>) =>
+  request<{ id: number }>("PATCH", `/api/v1/autopay/enrolments/${id}`, body);
+export const planAutopay = () =>
+  request<{ scheduled: number; held: number; canceled: number }>(
+    "POST",
+    "/api/v1/autopay/plan",
+    {},
+  );

@@ -16,6 +16,13 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M17 5l3 1-1 3M17 17l3 1-1 3" />
     </>
   ),
+  autopay: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+      <path d="M6 15h4" />
+    </>
+  ),
   campaigns: (
     <>
       <path d="M3 8l9 6 9-6" />

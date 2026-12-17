@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminPage } from "./AdminPage";
 import { AgreementsPage } from "./AgreementsPage";
 import { AutomationPage } from "./AutomationPage";
+import { AutopayPage } from "./AutopayPage";
 import { BillingPage } from "./BillingPage";
 import { Brand, brandForPage } from "./Brand";
 import { CampaignsPage } from "./CampaignsPage";
@@ -56,6 +57,7 @@ const NAV = [
   { id: "purchasing", label: "Purchasing", ready: true, perm: "procurement.read" },
   { id: "agreements", label: "Agreements", ready: true, perm: "billing.agreement.read" },
   { id: "billing", label: "Billing", ready: true, perm: "billing.invoice.read" },
+  { id: "autopay", label: "Autopay", ready: true, perm: "billing.payment.read" },
   { id: "reports", label: "Reports", ready: true, perm: "reports.read" },
   { id: "quickbooks", label: "QuickBooks", ready: true, perm: "accounting.export" },
   { id: "automation", label: "Automation rules", ready: true, perm: "automation.read" },
@@ -330,6 +332,9 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
             <ProjectsPage can={can} lookups={lookups} routeId={route.id} />
           )}
           {page === "quickbooks" && can("accounting.export") && <QuickBooksPage />}
+          {page === "autopay" && can("billing.payment.read") && (
+            <AutopayPage canManage={can("billing.payment.write")} />
+          )}
           {page === "sequences" && can("crm.company.read") && (
             <SequencesPage
               canManage={can("automation.manage")}
