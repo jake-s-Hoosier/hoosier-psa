@@ -73,9 +73,20 @@ need `crm.company.write`.
 the read-only shadow or without `DB_WRITE_MODE=read_write`. Workflows still need to be enabled, and are dry-run until
 switched live.
 
+## Email campaigns (record-only)
+
+Migration 0031. An email template has a subject and body with merge fields `{{first_name}}`, `{{last_name}}` and
+`{{company}}` (anything else is refused when the template is saved). A campaign sends one template to a saved list of
+**contacts** (a contact segment). **Prepare** works out who would get it and renders each person's message: contacts who
+opted out of marketing, or have no email address, are skipped, and inactive contacts are left out. Preparing again
+re-works the list until the campaign is recorded. **Record** goes through a marketing sender. The only sender so far is
+record-only: it marks each person recorded and puts "RECORDED (not sent): subject" on their timeline. Nothing is emailed.
+The sender is a small interface (`MarketingSender` in `apps/api/src/campaigns/engine.ts`), so the real one (Microsoft Graph
+from a separate marketing mailbox, or an email service) can be added without changing campaigns. That choice is still
+open. Defining templates and campaigns, preparing and recording need `automation.manage`; reading needs `crm.company.read`.
 ## Not built yet (next slices)
 
 - Sequences: stop on reply, send windows and daily caps (needs the mail layer below).
-- Campaigns, forms and landing pages; marketing email through a separate sender (never the M365 mailbox).
+- Forms and landing pages; a real marketing sender (never the operational M365 mailbox); unsubscribe link and bounce handling; campaign results (opens and clicks) once there is a sender.
 - Several pipelines; ticket, call (RingCentral) and mail items on the timeline; Apollo and custom-tool connectors.
 - Friendlier action editor (the prototype edits actions as a JSON list); per-workflow run limits and an admin "pause all".

@@ -1312,3 +1312,60 @@ export const enrollInSequence = (id: number, contactId: number) =>
   request<{ id: number }>("POST", `/api/v1/crm/sequences/${id}/enroll`, { contactId });
 export const stopEnrollment = (id: number, reason?: string) =>
   request<{ stopped: boolean }>("POST", `/api/v1/crm/enrollments/${id}/stop`, { reason });
+
+// --- Email campaigns (record-only) ---
+export interface EmailTemplate {
+  id: number;
+  name: string;
+  subject: string;
+  body: string;
+  isActive: boolean;
+}
+export interface CampaignSummary {
+  id: number;
+  name: string;
+  status: "draft" | "prepared" | "recorded";
+  template: string;
+  segment: string;
+  sender: string | null;
+  queued: number;
+  recorded: number;
+  skipped: number;
+}
+export interface CampaignDetail {
+  id: number;
+  name: string;
+  description: string | null;
+  status: "draft" | "prepared" | "recorded";
+  templateId: number;
+  segmentId: number;
+  sender: string | null;
+  preparedAt: string | null;
+  recordedAt: string | null;
+  counts: Record<string, number>;
+  recipients: {
+    id: number;
+    contactId: number;
+    contact: string | null;
+    email: string | null;
+    status: string;
+    subject: string | null;
+  }[];
+}
+export const listEmailTemplates = (signal?: AbortSignal) =>
+  get<{ items: EmailTemplate[] }>("/api/v1/crm/email-templates", signal);
+export const createEmailTemplate = (body: { name: string; subject: string; body: string }) =>
+  request<{ id: number }>("POST", "/api/v1/crm/email-templates", body);
+export const listCampaigns = (signal?: AbortSignal) =>
+  get<{ items: CampaignSummary[] }>("/api/v1/crm/campaigns", signal);
+export const getCampaign = (id: number, signal?: AbortSignal) =>
+  get<CampaignDetail>(`/api/v1/crm/campaigns/${id}`, signal);
+export const createCampaign = (body: { name: string; templateId: number; segmentId: number }) =>
+  request<{ id: number }>("POST", "/api/v1/crm/campaigns", body);
+export const prepareCampaign = (id: number) =>
+  request<{ queued: number; skippedOptOut: number; skippedNoEmail: number }>(
+    "POST",
+    `/api/v1/crm/campaigns/${id}/prepare`,
+  );
+export const recordCampaign = (id: number) =>
+  request<{ recorded: number }>("POST", `/api/v1/crm/campaigns/${id}/record`);

@@ -6,6 +6,8 @@ the first production release.
 ## [Unreleased]
 
 ### Added
+- Email campaigns (migration 0031): templates with merge fields, campaigns to a contact segment, prepare (skips opt-outs and
+  contacts without email) and a record-only sender that logs "RECORDED (not sent)" on the timeline. Campaigns screen. Nothing is sent.
 - Contact sequences (migration 0030): ordered steps with waits, enrol by hand; email steps only make drafts.
   Automation, Segments and Sequences screens, a Relationship panel on the company page, and an optional
   scheduled worker (`AUTOMATION_WORKER_ENABLED`, off by default, never in the shadow).
@@ -34,6 +36,8 @@ the first production release.
   now formatted as calendar days.
 
 ### Added
+- Email campaigns (migration 0031): templates with merge fields, campaigns to a contact segment, prepare (skips opt-outs and
+  contacts without email) and a record-only sender that logs "RECORDED (not sent)" on the timeline. Campaigns screen. Nothing is sent.
 - Importer: agreement types, agreements and additions (priced per cycle in CW, divided to monthly), so the RMR and
   agreement reports have data after an import. Reconciliation compares agreement and addition counts.
 - Importer: CW project tickets import as tickets on a Project Tickets board pointing at their project, and time entries

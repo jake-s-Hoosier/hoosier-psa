@@ -5,6 +5,7 @@ import { AgreementsPage } from "./AgreementsPage";
 import { AutomationPage } from "./AutomationPage";
 import { BillingPage } from "./BillingPage";
 import { Brand, brandForPage } from "./Brand";
+import { CampaignsPage } from "./CampaignsPage";
 import { CatalogPage } from "./CatalogPage";
 import { CompaniesPage } from "./CompaniesPage";
 import { CompanyPage } from "./CompanyPage";
@@ -44,6 +45,7 @@ const NAV = [
   { id: "companies", label: "Companies", ready: true, perm: "crm.company.read" },
   { id: "segments", label: "Segments", ready: true, perm: "crm.company.read" },
   { id: "sequences", label: "Sequences", ready: true, perm: "crm.company.read" },
+  { id: "campaigns", label: "Campaigns", ready: true, perm: "crm.company.read" },
   { id: "opportunities", label: "Opportunities", ready: true, perm: "sales.opportunity.read" },
   { id: "tickets", label: "Service tickets", ready: true, perm: "service.ticket.read" },
   { id: "time", label: "Time", ready: true, perm: "timekeeping.time.read_own" },
@@ -333,6 +335,9 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
               canManage={can("automation.manage")}
               canWrite={can("crm.company.write")}
             />
+          )}
+          {page === "campaigns" && can("crm.company.read") && (
+            <CampaignsPage canManage={can("automation.manage")} />
           )}
           {page === "segments" && can("crm.company.read") && (
             <SegmentsPage canWrite={can("crm.company.write")} />

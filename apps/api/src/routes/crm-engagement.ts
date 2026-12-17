@@ -55,7 +55,7 @@ const SEGMENT_FIELDS: Record<"company" | "contact", Record<string, FieldDef>> = 
   },
 };
 
-const segmentFilterSchema = z.object({
+export const segmentFilterSchema = z.object({
   field: z.string().min(1).max(50),
   op: z.enum(["eq", "neq", "gte", "lte", "contains", "exists"]),
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),

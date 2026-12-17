@@ -16,6 +16,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M17 5l3 1-1 3M17 17l3 1-1 3" />
     </>
   ),
+  campaigns: (
+    <>
+      <path d="M3 8l9 6 9-6" />
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+    </>
+  ),
   segments: (
     <>
       <circle cx="9" cy="9" r="3.5" />
