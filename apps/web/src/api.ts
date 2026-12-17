@@ -820,6 +820,16 @@ export async function openInvoicePdf(id: number): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Opens the AIA-style G702/G703 printout of a billed application in a new tab. */
+export async function openAiaPdf(projectId: number, applicationId: number): Promise<void> {
+  const res = await fetch(`/api/v1/projects/${projectId}/aia/applications/${applicationId}/pdf`, {
+    headers: { "x-dev-member-id": DEV_MEMBER_ID, "x-requested-with": "hoosier-psa" },
+  });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 export const listCreditMemos = (
   p: { state?: string; companyId?: number; invoiceId?: number },
   signal?: AbortSignal,

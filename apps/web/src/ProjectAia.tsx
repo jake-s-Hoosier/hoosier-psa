@@ -7,6 +7,7 @@ import {
   deleteSovLine,
   discardAiaDraft,
   getAia,
+  openAiaPdf,
   saveAiaDraft,
   setAiaSettings,
 } from "./api";
@@ -441,6 +442,7 @@ export function ProjectAiaPanel(props: { projectId: number; canWrite: boolean; c
                     <th className="num">Retainage held</th>
                     <th className="num">Payment due</th>
                     <th>Invoice</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -454,6 +456,15 @@ export function ProjectAiaPanel(props: { projectId: number; canWrite: boolean; c
                       <td>
                         <Link to={`/billing/${a.invoiceId}`}>{a.invoiceNumber ?? "Draft"}</Link> (
                         {a.invoiceStatus})
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => openAiaPdf(projectId, a.id).catch((e) => setError(msg(e)))}
+                        >
+                          Print PDF
+                        </button>
                       </td>
                     </tr>
                   ))}

@@ -288,4 +288,21 @@ suite("AIA billing (integration)", () => {
     const rate = await call("PUT", `${base()}/settings`, { retainagePct: 5 });
     expect(rate.statusCode).toBe(409);
   });
+  it("prints each billed application as a PDF and nothing else", async () => {
+    const ov = (await call("GET", base())).json();
+    expect(ov.applications.length).toBeGreaterThanOrEqual(2);
+    for (const a of ov.applications) {
+      const r = await app.inject({
+        method: "GET",
+        url: `${base()}/applications/${a.id}/pdf`,
+        headers: { "x-dev-member-id": String(boss) },
+      });
+      expect(r.statusCode).toBe(200);
+      expect(r.headers["content-type"]).toBe("application/pdf");
+      expect(r.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+      // summary page and one continuation sheet, no blank pages
+      expect((r.rawPayload.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length).toBe(2);
+    }
+    expect((await call("GET", `${base()}/applications/999999/pdf`)).statusCode).toBe(404);
+  });
 });

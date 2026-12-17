@@ -10,7 +10,9 @@ import {
   fromCents,
   toCents,
 } from "../aia/compute.js";
+import { renderAiaPdf } from "../aia/pdf.js";
 import { HttpError } from "../errors.js";
+import { sellerFromEnv } from "../seller.js";
 
 type Q = Pick<pg.Pool, "query">;
 
@@ -580,5 +582,81 @@ export const projectAiaRoutes: FastifyPluginAsync = async (app) => {
       return { invoiceId, ...(await buildOverview(client, id)) };
     });
     return reply.status(201).send(out);
+  });
+  app.get("/:id/aia/applications/:appId/pdf", read, async (req, reply) => {
+    const { id, appId } = z.object({ id: idSchema, appId: idSchema }).parse(req.params);
+    const p = await loadProject(app.pool, id);
+    const a = await app.pool.query<{
+      id: string;
+      app_no: number;
+      period_to: string;
+      retainage_pct: string;
+      retainage_release: string;
+      notes: string | null;
+      invoice_number: string | null;
+    }>(
+      `SELECT a.id, a.app_no, to_char(a.period_to, 'YYYY-MM-DD') AS period_to, a.retainage_pct::text,
+              a.retainage_release::text, a.notes, i.invoice_number::text
+         FROM project.pay_application a JOIN billing.invoice i ON i.id = a.invoice_id
+        WHERE a.id = $1 AND a.project_id = $2 AND a.status = 'billed'`,
+      [appId, id],
+    );
+    const row = a.rows[0];
+    if (!row)
+      throw new HttpError(404, "Not Found", "No billed application with that id on this project");
+    const sov = await loadSov(app.pool, id);
+    const prior = await loadPrior(app.pool, id, row.app_no);
+    const ls = await app.pool.query<{ sov_line_id: string; work: string; stored: string }>(
+      "SELECT sov_line_id, work_this_period::text AS work, stored_this_period::text AS stored FROM project.pay_application_line WHERE pay_application_id = $1",
+      [row.id],
+    );
+    const entered = new Map<number, { work: number; stored: number }>();
+    for (const l of ls.rows)
+      entered.set(Number(l.sov_line_id), { work: toCents(l.work), stored: toCents(l.stored) });
+    const r = present(
+      figures(sov, prior, entered, Number(row.retainage_pct), toCents(row.retainage_release)),
+    );
+    const cert = await app.pool.query<{ s: string }>(
+      `SELECT COALESCE(sum(a.current_due), 0)::text AS s
+         FROM project.pay_application a JOIN billing.invoice i ON i.id = a.invoice_id
+        WHERE a.project_id = $1 AND a.status = 'billed' AND i.status <> 'void' AND a.app_no < $2`,
+      [id, row.app_no],
+    );
+    const co = await app.pool.query<{ name: string }>(
+      "SELECT name FROM crm.company WHERE id = $1",
+      [p.company_id],
+    );
+    const lineNoById = new Map(sov.map((s) => [s.id, s.lineNo]));
+    const pdf = await renderAiaPdf({
+      seller: sellerFromEnv(),
+      customerName: co.rows[0]?.name ?? "",
+      projectName: p.name,
+      appNo: row.app_no,
+      periodTo: row.period_to,
+      invoiceNumber: row.invoice_number === null ? null : Number(row.invoice_number),
+      contractSum: fromCents(sov.reduce((s, l) => s + l.scheduledCents, 0)),
+      retainagePct: row.retainage_pct,
+      lines: r.lines.map((l) => ({
+        lineNo: lineNoById.get(l.sovLineId) ?? 0,
+        description: l.description,
+        scheduledValue: l.scheduledValue,
+        previouslyBilled: l.previouslyBilled,
+        thisPeriod: l.work,
+        stored: l.stored,
+        completedToDate: l.completedToDate,
+        percentComplete: l.percentComplete,
+        balanceToFinish: l.balanceToFinish,
+      })),
+      grossToDate: r.grossToDate,
+      retainageHeld: r.retainageHeld,
+      retainageReleased: r.retainageReleased,
+      previousCertificates: cert.rows[0]?.s ?? "0",
+      currentDue: r.currentDue,
+      notes: row.notes,
+    });
+    return reply
+      .header("content-type", "application/pdf")
+      .header("content-disposition", `inline; filename="aia-application-${row.app_no}.pdf"`)
+      .send(pdf);
   });
 };
