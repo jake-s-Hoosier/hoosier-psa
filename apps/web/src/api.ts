@@ -1572,3 +1572,44 @@ export const discardAiaDraft = (id: number) =>
   request<AiaOverview>("DELETE", `/api/v1/projects/${id}/aia/draft`);
 export const billAiaDraft = (id: number) =>
   request<AiaOverview & { invoiceId: number }>("POST", `/api/v1/projects/${id}/aia/draft/bill`, {});
+
+// ---- Lead forms and landing pages -------------------------------------------------------------------------------
+export interface LeadFormField {
+  key: "first_name" | "last_name" | "email" | "phone" | "company_name" | "message";
+  required: boolean;
+}
+export interface LeadForm {
+  id: number;
+  slug: string;
+  name: string;
+  heading: string | null;
+  intro: string | null;
+  fields: LeadFormField[];
+  sourceTag: string;
+  lifecycleStageId: number | null;
+  ownerMemberId: number | null;
+  successMessage: string;
+  isActive: boolean;
+  submissions?: number;
+  lastSubmission?: string | null;
+}
+export interface FormSubmission {
+  id: number;
+  status: "processed" | "duplicate" | "spam" | "error";
+  companyId: number | null;
+  contactId: number | null;
+  companyName: string | null;
+  createdAt: string;
+  error: string | null;
+  email: string | null;
+}
+export const listLeadForms = (signal?: AbortSignal) =>
+  get<{ items: LeadForm[]; acceptSubmissions: boolean }>("/api/v1/forms", signal);
+export const setAcceptSubmissions = (acceptSubmissions: boolean) =>
+  request<{ acceptSubmissions: boolean }>("PUT", "/api/v1/forms/settings", { acceptSubmissions });
+export const createLeadForm = (body: Record<string, unknown>) =>
+  request<LeadForm>("POST", "/api/v1/forms", body);
+export const updateLeadForm = (id: number, body: Record<string, unknown>) =>
+  request<LeadForm>("PATCH", `/api/v1/forms/${id}`, body);
+export const listFormSubmissions = (id: number, signal?: AbortSignal) =>
+  get<{ items: FormSubmission[] }>(`/api/v1/forms/${id}/submissions`, signal);

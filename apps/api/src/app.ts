@@ -32,6 +32,7 @@ import { creditMemoRoutes } from "./routes/credit-memos.js";
 import { crmEngagementRoutes } from "./routes/crm-engagement.js";
 import { crmRecordRoutes } from "./routes/crm-records.js";
 import { dispatchRoutes } from "./routes/dispatch.js";
+import { formRoutes } from "./routes/forms.js";
 import { healthRoutes } from "./routes/health.js";
 import { lookupRoutes } from "./routes/lookups.js";
 import { mailboxRoutes } from "./routes/mailboxes.js";
@@ -92,7 +93,7 @@ export interface AppDeps {
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** Reachable without being signed in. */
 const PUBLIC_PATH =
-  /^\/(healthz|readyz|qbwc|api\/v1\/system\/status|api\/v1\/auth\/(login|logout))(\?|$)/;
+  /^\/(healthz|readyz|qbwc|api\/v1\/system\/status|api\/v1\/auth\/(login|logout)|f\/[a-z0-9-]+|api\/v1\/public\/forms\/[a-z0-9-]+(\/submit)?)(\?|$)/;
 /** Reachable part-way through sign-in (password entered, second factor or setup still to do). */
 const SIGN_IN_PATH = /^\/api\/v1\/auth\//;
 /** Writes that are allowed even in read-only mode because they change no business data. */
@@ -261,6 +262,7 @@ export function buildApp({ pool, config, invoiceMail, qbwc }: AppDeps): FastifyI
   app.register(sequenceRoutes, { prefix: "/api/v1/crm" });
   app.register(campaignRoutes, { prefix: "/api/v1/crm" });
   app.register(autopayRoutes, { prefix: "/api/v1/autopay" });
+  app.register(formRoutes);
   app.register(salesOrderRoutes, { prefix: "/api/v1/sales" });
   app.register(timeRoutes, { prefix: "/api/v1/time-entries" });
   app.register(timesheetRoutes, { prefix: "/api/v1/timesheets" });
