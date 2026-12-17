@@ -40,6 +40,7 @@ import { payPeriodRoutes } from "./routes/pay-periods.js";
 import { paymentRoutes } from "./routes/payments.js";
 import { procurementRoutes } from "./routes/procurement.js";
 import { productRoutes } from "./routes/products.js";
+import { projectPlanRoutes } from "./routes/project-plan.js";
 import { projectRoutes } from "./routes/projects.js";
 import { reportRoutes } from "./routes/reports.js";
 import { salesRoutes } from "./routes/sales.js";
@@ -247,6 +248,7 @@ export function buildApp({ pool, config, invoiceMail, qbwc }: AppDeps): FastifyI
   app.register(ticketFileRoutes, { prefix: "/api/v1/tickets" });
   app.register(ticketChargeRoutes, { prefix: "/api/v1/tickets" });
   app.register(projectRoutes, { prefix: "/api/v1/projects" });
+  app.register(projectPlanRoutes, { prefix: "/api/v1/projects" });
   app.register(dispatchRoutes, { prefix: "/api/v1/dispatch" });
   app.register(procurementRoutes, { prefix: "/api/v1/procurement" });
   app.register(reportRoutes, { prefix: "/api/v1/reports" });

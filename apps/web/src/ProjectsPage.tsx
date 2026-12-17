@@ -14,6 +14,7 @@ import { Chips } from "./Chips";
 import { type Column, ColumnPicker, DataTable, useTableView } from "./DataTable";
 import { HistoryPanel } from "./HistoryPanel";
 import { MilestonesPanel } from "./OrdersUI";
+import { ProjectPlanPanel } from "./ProjectPlan";
 import { SortTable } from "./SortTable";
 import {
   type Lookups,
@@ -515,6 +516,17 @@ function ProjectDetail(props: {
             </tbody>
           </SortTable>
         )}
+      </div>
+
+      <div className="card">
+        <div className="page-header">
+          <h3>Plan</h3>
+        </div>
+        <ProjectPlanPanel
+          projectId={props.id}
+          canWrite={canWrite}
+          phases={(project.phases ?? []).map((h) => ({ id: h.id, name: h.name }))}
+        />
       </div>
 
       <div className="card">

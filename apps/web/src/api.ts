@@ -1378,3 +1378,64 @@ export const prepareCampaign = (id: number) =>
   );
 export const recordCampaign = (id: number) =>
   request<{ recorded: number }>("POST", `/api/v1/crm/campaigns/${id}/record`);
+
+export type Methodology = "simple" | "waterfall" | "agile" | "hybrid" | "pmi";
+export interface PlanSettings {
+  planEnabled: boolean;
+  methodology: Methodology;
+  pmiTools: boolean;
+}
+export interface PlanTask {
+  id: number;
+  projectId: number;
+  phaseId: number | null;
+  name: string;
+  notes: string | null;
+  sortOrder: number;
+  startDate: string | null;
+  endDate: string | null;
+  percentComplete: number;
+  isMilestone: boolean;
+  assigneeMemberId: number | null;
+}
+export interface PlanDependency {
+  id: number;
+  taskId: number;
+  dependsOnTaskId: number;
+  lagDays: number;
+}
+export interface ProjectPlan {
+  settings: PlanSettings;
+  tasks: PlanTask[];
+  dependencies: PlanDependency[];
+}
+export interface PlanTaskInput {
+  name?: string;
+  phaseId?: number | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  percentComplete?: number;
+  isMilestone?: boolean;
+}
+export const getProjectPlan = (id: number, signal?: AbortSignal) =>
+  get<ProjectPlan>(`/api/v1/projects/${id}/plan`, signal);
+export const setProjectPlanSettings = (id: number, body: Partial<PlanSettings>) =>
+  request<PlanSettings>("PUT", `/api/v1/projects/${id}/plan/settings`, body);
+export const createPlanTask = (id: number, body: PlanTaskInput & { name: string }) =>
+  request<PlanTask>("POST", `/api/v1/projects/${id}/tasks`, body);
+export const updatePlanTask = (id: number, taskId: number, body: PlanTaskInput) =>
+  request<PlanTask>("PATCH", `/api/v1/projects/${id}/tasks/${taskId}`, body);
+export const deletePlanTask = (id: number, taskId: number) =>
+  request<void>("DELETE", `/api/v1/projects/${id}/tasks/${taskId}`);
+export const createPlanDependency = (
+  id: number,
+  body: { taskId: number; dependsOnTaskId: number; lagDays?: number },
+) => request<PlanDependency>("POST", `/api/v1/projects/${id}/dependencies`, body);
+export const deletePlanDependency = (id: number, depId: number) =>
+  request<void>("DELETE", `/api/v1/projects/${id}/dependencies/${depId}`);
+export const reschedulePlan = (id: number) =>
+  request<{ moved: number; tasks: PlanTask[] }>(
+    "POST",
+    `/api/v1/projects/${id}/plan/reschedule`,
+    {},
+  );

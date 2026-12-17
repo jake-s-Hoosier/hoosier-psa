@@ -1302,3 +1302,13 @@ a.tile:hover {
   width: 100%;
   max-width: 640px;
 }
+.gantt { overflow-x: auto; font-size: 0.8rem; }
+.gantt-row { display: flex; align-items: center; min-height: 1.8rem; border-bottom: 1px solid var(--color-border); }
+.gantt-label { flex: 0 0 11rem; padding-right: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gantt-track { position: relative; flex: 1; min-width: 28rem; height: 1.8rem; }
+.gantt-head .gantt-track { height: 1.4rem; }
+.gantt-tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--color-text-muted); font-size: 0.7rem; }
+.gantt-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-border); opacity: 0.5; }
+.gantt-bar { position: absolute; top: 0.4rem; height: 1rem; min-width: 4px; background: color-mix(in srgb, var(--color-accent) 30%, transparent); border: 1px solid var(--color-accent); border-radius: 3px; overflow: hidden; }
+.gantt-done { display: block; height: 100%; background: var(--color-accent); }
+.gantt-milestone { position: absolute; top: 0.45rem; width: 0.9rem; height: 0.9rem; background: var(--color-accent); transform: translateX(-50%) rotate(45deg) scale(0.75); }
