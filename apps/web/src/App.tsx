@@ -43,9 +43,9 @@ import { useTheme } from "./theme";
 const NAV = [
   { id: "home", label: "Home", ready: true },
   { id: "companies", label: "Companies", ready: true, perm: "crm.company.read" },
-  { id: "segments", label: "Segments", ready: true, perm: "crm.company.read" },
-  { id: "sequences", label: "Sequences", ready: true, perm: "crm.company.read" },
-  { id: "campaigns", label: "Campaigns", ready: true, perm: "crm.company.read" },
+  { id: "segments", label: "Lists", ready: true, perm: "crm.company.read" },
+  { id: "sequences", label: "Follow-up tracks", ready: true, perm: "crm.company.read" },
+  { id: "campaigns", label: "Email campaigns", ready: true, perm: "crm.company.read" },
   { id: "opportunities", label: "Opportunities", ready: true, perm: "sales.opportunity.read" },
   { id: "tickets", label: "Service tickets", ready: true, perm: "service.ticket.read" },
   { id: "time", label: "Time", ready: true, perm: "timekeeping.time.read_own" },
@@ -58,7 +58,7 @@ const NAV = [
   { id: "billing", label: "Billing", ready: true, perm: "billing.invoice.read" },
   { id: "reports", label: "Reports", ready: true, perm: "reports.read" },
   { id: "quickbooks", label: "QuickBooks", ready: true, perm: "accounting.export" },
-  { id: "automation", label: "Automation", ready: true, perm: "automation.read" },
+  { id: "automation", label: "Automation rules", ready: true, perm: "automation.read" },
   { id: "mail", label: "Email", ready: true, perm: "service.mailbox.manage" },
   { id: "admin", label: "Access", ready: true, perm: "iam.manage" },
 ] as const;

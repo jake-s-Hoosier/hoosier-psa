@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { HowTo } from "./HowTo";
 import { SortTable } from "./SortTable";
 import {
   type SequenceDetail,
@@ -63,16 +64,39 @@ export function SequencesPage({ canManage, canWrite }: { canManage: boolean; can
   return (
     <>
       <div className="page-header">
-        <h2>Sequences</h2>
-        <span className="muted">
-          Follow-up tracks. Email steps only make a draft for someone to review and send. Enrol
-          people from a company page.
-        </span>
+        <h2>Follow-up tracks</h2>
+        <span className="muted">A repeatable plan for following up with one person.</span>
       </div>
+      <HowTo id="tracks" title="How follow-up tracks work">
+        <p>
+          A track is a checklist of follow-ups spread over days, for example: call on day 0, email
+          on day 3, check in on day 10. Each step lands on the person's company timeline as a task
+          or call to do, or as a draft email to review.
+        </p>
+        <ol>
+          <li>
+            Make the track at the bottom of this page: add steps and how many days to wait before
+            each.
+          </li>
+          <li>
+            To put someone on a track, open their company, find the Relationship panel, and choose
+            the track under Put a contact on a follow-up track.
+          </li>
+          <li>
+            As each step comes due it shows up for the owner. Stop a track any time from here.
+          </li>
+        </ol>
+        <p>
+          <strong>Nothing is emailed automatically.</strong> Email steps only make a draft for you
+          to send.
+        </p>
+      </HowTo>
       {error && <div className="state error">{error}</div>}
 
       <div className="card">
-        {items && items.length === 0 && <div className="state">No sequences yet.</div>}
+        {items && items.length === 0 && (
+          <div className="state">No follow-up tracks yet. Make one at the bottom of this page.</div>
+        )}
         {items && items.length > 0 && (
           <SortTable>
             <thead>
@@ -104,7 +128,7 @@ export function SequencesPage({ canManage, canWrite }: { canManage: boolean; can
       </div>
 
       {detail && (
-        <div className="card pad">
+        <div className="card card-pad">
           <h3>{detail.name}</h3>
           <ol>
             {detail.steps.map((s) => (
@@ -166,14 +190,20 @@ export function SequencesPage({ canManage, canWrite }: { canManage: boolean; can
       )}
 
       {canManage && (
-        <div className="card pad">
-          <h3>New sequence</h3>
-          <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="card card-pad">
+          <h3>New follow-up track</h3>
+          <input
+            className="input"
+            placeholder="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           {steps.map((s, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place and have no id
             <div className="field-row" key={i}>
               <span>{i + 1}.</span>
               <select
+                className="input"
                 value={s.kind}
                 onChange={(e) => setStep(i, { kind: e.target.value as SequenceStepInput["kind"] })}
               >
@@ -186,6 +216,7 @@ export function SequencesPage({ canManage, canWrite }: { canManage: boolean; can
               <label>
                 Wait (days)
                 <input
+                  className="input"
                   type="number"
                   min={0}
                   max={365}
@@ -194,11 +225,13 @@ export function SequencesPage({ canManage, canWrite }: { canManage: boolean; can
                 />
               </label>
               <input
+                className="input"
                 placeholder="Subject"
                 value={s.subject}
                 onChange={(e) => setStep(i, { subject: e.target.value })}
               />
               <input
+                className="input"
                 placeholder="Details"
                 value={s.body ?? ""}
                 onChange={(e) => setStep(i, { body: e.target.value })}

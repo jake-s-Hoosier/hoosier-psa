@@ -59,7 +59,7 @@ export function QuickBooksPage() {
       </div>
       {error && <div className="state error">{error}</div>}
 
-      <div className="card pad">
+      <div className="card card-pad">
         {!status && !error && <div className="state">Loading…</div>}
         {status && !status.enabled && (
           <div className="state">
@@ -100,7 +100,7 @@ export function QuickBooksPage() {
       </div>
 
       {status?.lastCheck && (
-        <div className="card pad">
+        <div className="card card-pad">
           <h3>Last check ({when(status.lastCheck.finishedAt)})</h3>
           <SortTable>
             <thead>

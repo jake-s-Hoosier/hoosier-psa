@@ -1253,3 +1253,52 @@ a.tile:hover {
     width: 100%;
   }
 }
+
+/* Plain-language help boxes at the top of the marketing and automation screens */
+.howto {
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.howto-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.howto-body {
+  margin-top: var(--space-2);
+  line-height: 1.5;
+}
+.howto-body ol,
+.howto-body ul {
+  margin: var(--space-2) 0 0 var(--space-4);
+  padding: 0;
+}
+.checklist {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+.checklist li {
+  padding: 2px 0;
+}
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.form-stack label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.form-stack .input {
+  min-width: 0;
+  width: 100%;
+  max-width: 640px;
+}

@@ -163,7 +163,7 @@ export function CrmEngagementPanel({
 
       {canWrite && sequences.length > 0 && contacts.length > 0 && (
         <div className="section">
-          <h4>Enrol a contact in a sequence</h4>
+          <h4>Put a contact on a follow-up track</h4>
           <div className="field-row">
             <select value={contactId} onChange={(e) => setContactId(e.target.value)}>
               <option value="">Contact</option>
@@ -174,7 +174,7 @@ export function CrmEngagementPanel({
               ))}
             </select>
             <select value={seqId} onChange={(e) => setSeqId(e.target.value)}>
-              <option value="">Sequence</option>
+              <option value="">Follow-up track</option>
               {sequences.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}

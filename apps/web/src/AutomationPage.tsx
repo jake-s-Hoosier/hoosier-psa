@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { ActionsEditor } from "./ActionsEditor";
+import { HowTo } from "./HowTo";
 import { Pill } from "./Pill";
 import { SortTable } from "./SortTable";
 import {
@@ -189,14 +191,39 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
   return (
     <>
       <div className="page-header">
-        <h2>Automation</h2>
-        <span className="muted">
-          Prototype. Off until you switch it on; email and webhooks are blocked.
-        </span>
+        <h2>Automation rules</h2>
+        <span className="muted">Let the system do routine follow-up when something happens.</span>
       </div>
+      <HowTo id="automation" title="How automation rules work">
+        <p>
+          A rule says: <strong>when</strong> something happens (a deal moves to "Proposal sent"),
+          and <strong>if</strong> it matches your conditions, <strong>then</strong> do something
+          (create a task, add a note, change the lifecycle stage).
+        </p>
+        <ol>
+          <li>
+            Press Start recording events below. Until then the system records nothing, which is the
+            safe default.
+          </li>
+          <li>Press New workflow, pick the "when", add conditions, and choose the actions.</li>
+          <li>Use the test box with a sample to see what it would do. This changes nothing.</li>
+          <li>
+            Turn the rule on (Enable). New rules start in <strong>dry run</strong>: they only write
+            down what they would have done, so you can check the Recent runs list. Choose Go live
+            when you trust it.
+          </li>
+          <li>
+            Press Run the engine now to process waiting events, or let the scheduled worker do it.
+          </li>
+        </ol>
+        <p>
+          Pause all automation is the emergency stop. Emails and webhooks never run from here, in
+          any mode.
+        </p>
+      </HowTo>
       {error && <div className="state error">{error}</div>}
 
-      <div className="card pad">
+      <div className="card card-pad">
         {!status && !error && <div className="state">Loading…</div>}
         {status && (
           <>
@@ -333,12 +360,13 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
       </div>
 
       {draft && catalog && (
-        <div className="card pad">
+        <div className="card card-pad">
           <h3>{draft.id === null ? "New workflow" : `Edit: ${draft.name}`}</h3>
           <div className="field-row">
             <label>
               Name
               <input
+                className="input"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
@@ -346,6 +374,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
             <label>
               When this happens
               <select
+                className="input"
                 value={draft.triggerEvent}
                 onChange={(e) => setDraft({ ...draft, triggerEvent: e.target.value })}
               >
@@ -360,6 +389,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
           <label>
             Description
             <input
+              className="input"
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
             />
@@ -367,6 +397,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
           <label>
             Most runs per day (blank for no limit)
             <input
+              className="input"
               type="number"
               min={1}
               value={draft.maxRunsPerDay}
@@ -382,6 +413,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place and have no id
             <div className="field-row" key={i}>
               <input
+                className="input"
                 list="auto-fields"
                 placeholder="field"
                 value={c.field}
@@ -395,6 +427,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
                 }
               />
               <select
+                className="input"
                 value={c.op}
                 onChange={(e) =>
                   setDraft({
@@ -412,6 +445,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
                 ))}
               </select>
               <input
+                className="input"
                 placeholder="value (true, 5, text, or a JSON list)"
                 defaultValue={
                   c.value === undefined
@@ -459,39 +493,14 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
           </button>
 
           <h4>Then do</h4>
-          <p className="muted small">
-            A list of steps. Add <span className="mono">"delayMinutes": 60</span> to wait before a
-            step. Insert an example:
-          </p>
-          <div className="field-row">
-            {catalog.actions.map((a) => (
-              <button
-                key={a.type}
-                type="button"
-                className="btn"
-                title={a.external ? "External: always blocked in this prototype" : undefined}
-                onClick={() => {
-                  const t = ACTION_TEMPLATES[a.type];
-                  if (!t) return;
-                  try {
-                    const cur = JSON.parse(draft.actionsText) as unknown[];
-                    setDraft({ ...draft, actionsText: JSON.stringify([...cur, t], null, 2) });
-                  } catch {
-                    setDraft({ ...draft, actionsText: JSON.stringify([t], null, 2) });
-                  }
-                }}
-              >
-                + {a.type}
-                {a.external ? " (blocked)" : ""}
-              </button>
-            ))}
-          </div>
-          <textarea
-            className="mono"
-            rows={12}
-            value={draft.actionsText}
-            onChange={(e) => setDraft({ ...draft, actionsText: e.target.value })}
-          />
+          {catalog && (
+            <ActionsEditor
+              value={draft.actionsText}
+              onChange={(actionsText) => setDraft({ ...draft, actionsText })}
+              types={catalog.actions}
+              fields={eventInfo?.fields ?? []}
+            />
+          )}
 
           <div className="field-row">
             <button
@@ -586,7 +595,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
       </div>
 
       {detail && (
-        <div className="card pad">
+        <div className="card card-pad">
           <h3>
             Run {detail.id}: {detail.workflow}
           </h3>

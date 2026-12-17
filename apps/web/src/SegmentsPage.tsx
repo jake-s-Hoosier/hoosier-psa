@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { HowTo } from "./HowTo";
 import { SortTable } from "./SortTable";
 import {
   type Segment,
@@ -77,13 +78,28 @@ export function SegmentsPage({ canWrite }: { canWrite: boolean }) {
   return (
     <>
       <div className="page-header">
-        <h2>Segments</h2>
-        <span className="muted">Saved audiences, worked out from a filter each time you look.</span>
+        <h2>Lists</h2>
+        <span className="muted">Saved groups of companies or contacts.</span>
       </div>
+      <HowTo id="lists" title="How lists work">
+        <p>
+          A list is a saved group, such as "every contact at an active customer who has not opted
+          out of marketing". You describe the group with one or more rules and the list works out
+          who is in it each time you look, so it never goes stale.
+        </p>
+        <ol>
+          <li>Under New list, choose whether it is a list of companies or of contacts.</li>
+          <li>Add rules. Each rule is a field, a test and a value. All rules must be true.</li>
+          <li>Save it, then open it to see who is in it.</li>
+        </ol>
+        <p>Lists of contacts are what you pick as the audience for an email campaign.</p>
+      </HowTo>
       {error && <div className="state error">{error}</div>}
 
       <div className="card">
-        {items && items.length === 0 && <div className="state">No segments yet.</div>}
+        {items && items.length === 0 && (
+          <div className="state">No lists yet. Use New list below to make one.</div>
+        )}
         {items && items.length > 0 && (
           <SortTable>
             <thead>
@@ -129,7 +145,7 @@ export function SegmentsPage({ canWrite }: { canWrite: boolean }) {
       </div>
 
       {members && (
-        <div className="card pad">
+        <div className="card card-pad">
           <h3>
             {members.name}: {members.total} {members.total === 1 ? "match" : "matches"}
           </h3>
@@ -144,11 +160,17 @@ export function SegmentsPage({ canWrite }: { canWrite: boolean }) {
       )}
 
       {canWrite && (
-        <div className="card pad">
-          <h3>New segment</h3>
+        <div className="card card-pad">
+          <h3>New list</h3>
           <div className="field-row">
-            <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
             <select
+              className="input"
               value={entity}
               onChange={(e) => {
                 setEntity(e.target.value as "company" | "contact");
@@ -165,6 +187,7 @@ export function SegmentsPage({ canWrite }: { canWrite: boolean }) {
               // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place and have no id
               <div className="field-row" key={i}>
                 <select
+                  className="input"
                   value={f.field}
                   onChange={(e) => {
                     const d = defs.find((x) => x.key === e.target.value);
@@ -182,6 +205,7 @@ export function SegmentsPage({ canWrite }: { canWrite: boolean }) {
                   ))}
                 </select>
                 <select
+                  className="input"
                   value={f.op}
                   onChange={(e) =>
                     setFilter(filter.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)))
@@ -195,6 +219,7 @@ export function SegmentsPage({ canWrite }: { canWrite: boolean }) {
                 </select>
                 {f.op !== "exists" && (
                   <input
+                    className="input"
                     placeholder="value"
                     onChange={(e) =>
                       setFilter(
