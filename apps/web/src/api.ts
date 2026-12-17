@@ -1089,6 +1089,7 @@ export const getAudit = (entity: AuditEntity, id: number, signal?: AbortSignal) 
 // --- Automation (prototype) ---
 export interface AutomationStatus {
   captureEvents: boolean;
+  paused: boolean;
   pendingEvents: number;
   workflows: number;
   enabledWorkflows: number;
@@ -1113,6 +1114,7 @@ export interface AutomationWorkflow {
   actions: Record<string, unknown>[];
   isEnabled: boolean;
   mode: "dry_run" | "live";
+  maxRunsPerDay: number | null;
   runCount?: number;
   updatedAt: string;
 }
@@ -1124,6 +1126,7 @@ export interface AutomationWorkflowInput {
   actions: Record<string, unknown>[];
   isEnabled?: boolean;
   mode?: "dry_run" | "live";
+  maxRunsPerDay?: number | null;
 }
 export interface AutomationRun {
   id: number;
@@ -1166,7 +1169,13 @@ export const getAutomationStatus = (signal?: AbortSignal) =>
 export const getAutomationCatalog = (signal?: AbortSignal) =>
   get<AutomationCatalog>("/api/v1/automation/catalog", signal);
 export const setAutomationCapture = (captureEvents: boolean) =>
-  request<{ captureEvents: boolean }>("PUT", "/api/v1/automation/settings", { captureEvents });
+  request<{ captureEvents: boolean; paused: boolean }>("PUT", "/api/v1/automation/settings", {
+    captureEvents,
+  });
+export const setAutomationPaused = (paused: boolean) =>
+  request<{ captureEvents: boolean; paused: boolean }>("PUT", "/api/v1/automation/settings", {
+    paused,
+  });
 export const listAutomationWorkflows = (signal?: AbortSignal) =>
   get<{ items: AutomationWorkflow[] }>("/api/v1/automation/workflows", signal);
 export const createAutomationWorkflow = (body: AutomationWorkflowInput) =>

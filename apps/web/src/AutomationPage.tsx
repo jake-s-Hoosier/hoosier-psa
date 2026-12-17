@@ -16,6 +16,7 @@ import {
   listAutomationRuns,
   listAutomationWorkflows,
   setAutomationCapture,
+  setAutomationPaused,
   testAutomationWorkflow,
   tickAutomation,
   updateAutomationWorkflow,
@@ -46,6 +47,7 @@ interface Draft {
   triggerEvent: string;
   conditions: AutomationCondition[];
   actionsText: string;
+  maxRunsPerDay: string;
 }
 
 const blankDraft = (trigger: string): Draft => ({
@@ -55,6 +57,7 @@ const blankDraft = (trigger: string): Draft => ({
   triggerEvent: trigger,
   conditions: [],
   actionsText: JSON.stringify([ACTION_TEMPLATES.create_task], null, 2),
+  maxRunsPerDay: "",
 });
 
 const parseValue = (raw: string): unknown => {
@@ -121,6 +124,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
       triggerEvent: w.triggerEvent,
       conditions: w.conditions,
       actionsText: JSON.stringify(w.actions, null, 2),
+      maxRunsPerDay: w.maxRunsPerDay === null ? "" : String(w.maxRunsPerDay),
     });
   };
 
@@ -148,6 +152,7 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
         description: draft.description || null,
         triggerEvent: draft.triggerEvent,
         conditions: draft.conditions,
+        maxRunsPerDay: draft.maxRunsPerDay.trim() === "" ? null : Number(draft.maxRunsPerDay),
         actions,
       };
       if (draft.id === null) await createAutomationWorkflow(body);
@@ -206,8 +211,21 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
                 {status.pendingEvents} events waiting, {status.pendingSteps} steps waiting.
               </span>
             </p>
+            {status.paused && (
+              <p className="state error">
+                Automation is paused: nothing is planned or run, and everything is waiting.
+              </p>
+            )}
             {canManage && (
               <div className="field-row">
+                <button
+                  type="button"
+                  className={status.paused ? "btn primary" : "btn"}
+                  disabled={busy}
+                  onClick={() => act(() => setAutomationPaused(!status.paused))}
+                >
+                  {status.paused ? "Resume automation" : "Pause all automation"}
+                </button>
                 <button
                   type="button"
                   className="btn"
@@ -344,6 +362,15 @@ export function AutomationPage({ canManage }: { canManage: boolean }) {
             <input
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+            />
+          </label>
+          <label>
+            Most runs per day (blank for no limit)
+            <input
+              type="number"
+              min={1}
+              value={draft.maxRunsPerDay}
+              onChange={(e) => setDraft({ ...draft, maxRunsPerDay: e.target.value })}
             />
           </label>
           {eventInfo && (

@@ -84,9 +84,17 @@ record-only: it marks each person recorded and puts "RECORDED (not sent): subjec
 The sender is a small interface (`MarketingSender` in `apps/api/src/campaigns/engine.ts`), so the real one (Microsoft Graph
 from a separate marketing mailbox, or an email service) can be added without changing campaigns. That choice is still
 open. Defining templates and campaigns, preparing and recording need `automation.manage`; reading needs `crm.company.read`.
+## Pause all and run limits
+
+Migration 0032. **Pause all** (Automation screen, `PUT /api/v1/automation/settings {"paused": true}`) stops the engine
+cold: no events are planned, no steps run and no sequence steps are handed out. Events keep waiting and due steps stay
+due, so resuming picks up where it left off. A **daily run limit** on a workflow (`maxRunsPerDay`, blank for none) caps
+how many runs it may start in any rolling 24 hours; an event that arrives over the limit is marked processed without a
+run and counted as `limited` in the tick result.
+
 ## Not built yet (next slices)
 
 - Sequences: stop on reply, send windows and daily caps (needs the mail layer below).
 - Forms and landing pages; a real marketing sender (never the operational M365 mailbox); unsubscribe link and bounce handling; campaign results (opens and clicks) once there is a sender.
 - Several pipelines; ticket, call (RingCentral) and mail items on the timeline; Apollo and custom-tool connectors.
-- Friendlier action editor (the prototype edits actions as a JSON list); per-workflow run limits and an admin "pause all".
+- Friendlier action editor (the prototype edits actions as a JSON list).

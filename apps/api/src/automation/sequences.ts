@@ -9,6 +9,7 @@
  */
 import { withActor } from "@hoosier/db";
 import type pg from "pg";
+import { isPaused } from "./engine.js";
 
 export interface SequenceTick {
   handed: number;
@@ -41,6 +42,7 @@ export async function runDueEnrollments(
 ): Promise<SequenceTick> {
   const now = opts.now ?? new Date();
   const tally: SequenceTick = { handed: 0, drafts: 0, skippedOptOut: 0, completed: 0 };
+  if (await isPaused(pool)) return tally;
   await withActor(pool, null, async (client) => {
     const due = await client.query<DueRow>(
       `SELECT e.id, e.sequence_id, e.contact_id, e.company_id, e.assigned_member_id, e.next_step_index,

@@ -29,6 +29,7 @@ interface WorkflowRow {
   actions: unknown;
   is_enabled: boolean;
   mode: "dry_run" | "live";
+  max_runs_per_day: number | null;
   created_at: Date;
   updated_at: Date;
   runs?: string;
@@ -43,6 +44,7 @@ const toWorkflow = (r: WorkflowRow) => ({
   actions: r.actions,
   isEnabled: r.is_enabled,
   mode: r.mode,
+  maxRunsPerDay: r.max_runs_per_day,
   runCount: r.runs === undefined ? undefined : Number(r.runs),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -50,7 +52,7 @@ const toWorkflow = (r: WorkflowRow) => ({
 
 const SELECT_WORKFLOW = `
   SELECT w.id, w.name::text AS name, w.description, w.trigger_event, w.conditions, w.actions,
-         w.is_enabled, w.mode, w.created_at, w.updated_at,
+         w.is_enabled, w.mode, w.max_runs_per_day, w.created_at, w.updated_at,
          (SELECT count(*) FROM automation.run r WHERE r.workflow_id = w.id) AS runs
     FROM automation.workflow w`;
 
@@ -98,12 +100,14 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
   app.get("/status", read, async () => {
     const { rows } = await app.pool.query<{
       capture_events: boolean;
+      paused: boolean;
       pending_events: string;
       workflows: string;
       enabled_workflows: string;
       pending_steps: string;
     }>(
       `SELECT (SELECT capture_events FROM automation.setting WHERE id = 1) AS capture_events,
+              (SELECT paused FROM automation.setting WHERE id = 1) AS paused,
               (SELECT count(*) FROM automation.event WHERE processed_at IS NULL) AS pending_events,
               (SELECT count(*) FROM automation.workflow) AS workflows,
               (SELECT count(*) FROM automation.workflow WHERE is_enabled) AS enabled_workflows,
@@ -112,6 +116,7 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
     const r = rows[0];
     return {
       captureEvents: r?.capture_events ?? false,
+      paused: r?.paused ?? false,
       pendingEvents: Number(r?.pending_events ?? 0),
       workflows: Number(r?.workflows ?? 0),
       enabledWorkflows: Number(r?.enabled_workflows ?? 0),
@@ -119,15 +124,26 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  /** Switches event capture on or off. While off, the database records no events at all. */
+  /**
+   * Switches event capture on or off (while off, the database records no events at all) and the admin
+   * "pause all" (while on, the engine plans and runs nothing; everything waits).
+   */
   app.put("/settings", manage, async (req) => {
-    const body = z.object({ captureEvents: z.boolean() }).parse(req.body);
-    await withActor(app.pool, req.memberId, (c) =>
-      c.query("UPDATE automation.setting SET capture_events = $1 WHERE id = 1", [
-        body.captureEvents,
-      ]),
+    const body = z
+      .object({ captureEvents: z.boolean().optional(), paused: z.boolean().optional() })
+      .refine((b) => b.captureEvents !== undefined || b.paused !== undefined, {
+        message: "Give captureEvents, paused or both",
+      })
+      .parse(req.body);
+    const r = await withActor(app.pool, req.memberId, (c) =>
+      c.query<{ capture_events: boolean; paused: boolean }>(
+        `UPDATE automation.setting
+            SET capture_events = COALESCE($1, capture_events), paused = COALESCE($2, paused)
+          WHERE id = 1 RETURNING capture_events, paused`,
+        [body.captureEvents ?? null, body.paused ?? null],
+      ),
     );
-    return { captureEvents: body.captureEvents };
+    return { captureEvents: r.rows[0]?.capture_events, paused: r.rows[0]?.paused };
   });
 
   app.get("/workflows", read, async () => {
@@ -148,8 +164,8 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
     const id = await withActor(app.pool, req.memberId, async (c) => {
       const r = await c.query<{ id: string }>(
         `INSERT INTO automation.workflow
-           (name, description, trigger_event, conditions, actions, is_enabled, mode, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+           (name, description, trigger_event, conditions, actions, is_enabled, mode, max_runs_per_day, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         [
           w.name,
           w.description ?? null,
@@ -158,6 +174,7 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
           JSON.stringify(w.actions),
           w.isEnabled,
           w.mode,
+          w.maxRunsPerDay ?? null,
           req.memberId,
         ],
       );
@@ -184,6 +201,7 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
     if (patch.actions !== undefined) add("actions", JSON.stringify(patch.actions));
     if (patch.isEnabled !== undefined) add("is_enabled", patch.isEnabled);
     if (patch.mode !== undefined) add("mode", patch.mode);
+    if (patch.maxRunsPerDay !== undefined) add("max_runs_per_day", patch.maxRunsPerDay);
     if (sets.length === 0) throw new HttpError(400, "Bad Request", "Nothing to change");
     const found = await withActor(app.pool, req.memberId, async (c) => {
       const r = await c.query(

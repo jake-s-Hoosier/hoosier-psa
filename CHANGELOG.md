@@ -6,6 +6,7 @@ the first production release.
 ## [Unreleased]
 
 ### Added
+- Automation safety (migration 0032): an admin "pause all" switch and an optional per-workflow daily run limit.
 - Email campaigns (migration 0031): templates with merge fields, campaigns to a contact segment, prepare (skips opt-outs and
   contacts without email) and a record-only sender that logs "RECORDED (not sent)" on the timeline. Campaigns screen. Nothing is sent.
 - Contact sequences (migration 0030): ordered steps with waits, enrol by hand; email steps only make drafts.

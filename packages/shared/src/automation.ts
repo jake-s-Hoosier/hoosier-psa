@@ -157,6 +157,8 @@ export const workflowInputSchema = z.object({
   actions: z.array(actionSchema).min(1).max(20),
   isEnabled: z.boolean().default(false),
   mode: z.enum(automationModes).default("dry_run"),
+  /** Most runs this workflow may start in any rolling 24 hours; empty means no limit. */
+  maxRunsPerDay: z.number().int().min(1).max(100000).nullish(),
 });
 export type WorkflowInput = z.infer<typeof workflowInputSchema>;
 

@@ -38,6 +38,7 @@ interface WorkflowRow {
   conditions: Condition[];
   actions: unknown;
   mode: "dry_run" | "live";
+  max_runs_per_day: number | null;
 }
 
 export interface ProcessResult {
@@ -45,10 +46,24 @@ export interface ProcessResult {
   runsCreated: number;
   /** Workflows whose saved actions no longer validate; they are skipped and reported. */
   invalidWorkflows: number;
+  /** Events that matched a workflow but were not run because it hit its daily limit. */
+  limited: number;
+  /** True when automation is paused and nothing was looked at. */
+  paused?: boolean;
+}
+
+/** The admin "pause all" switch. While on, the engine does nothing and leaves everything waiting. */
+export async function isPaused(db: pg.Pool | pg.PoolClient): Promise<boolean> {
+  const r = await db.query<{ paused: boolean }>(
+    "SELECT paused FROM automation.setting WHERE id = 1",
+  );
+  return r.rows[0]?.paused ?? false;
 }
 
 /** Plans runs for events that have not been looked at yet. */
 export async function processEvents(pool: pg.Pool, limit = 100): Promise<ProcessResult> {
+  if (await isPaused(pool))
+    return { events: 0, runsCreated: 0, invalidWorkflows: 0, limited: 0, paused: true };
   return withActor(pool, null, async (client) => {
     const events = await client.query<EventRow>(
       `SELECT id, event_type, company_id, payload, occurred_at
@@ -62,12 +77,13 @@ export async function processEvents(pool: pg.Pool, limit = 100): Promise<Process
     const byType = new Map<string, WorkflowRow[]>();
     let runsCreated = 0;
     let invalidWorkflows = 0;
+    let limited = 0;
 
     for (const ev of events.rows) {
       let workflows = byType.get(ev.event_type);
       if (!workflows) {
         const w = await client.query<WorkflowRow>(
-          `SELECT id, conditions, actions, mode FROM automation.workflow
+          `SELECT id, conditions, actions, mode, max_runs_per_day FROM automation.workflow
             WHERE is_enabled AND trigger_event = $1 ORDER BY id`,
           [ev.event_type],
         );
@@ -80,6 +96,16 @@ export async function processEvents(pool: pg.Pool, limit = 100): Promise<Process
         if (!parsed.success) {
           invalidWorkflows += 1;
           continue;
+        }
+        if (wf.max_runs_per_day !== null) {
+          const recent = await client.query<{ n: string }>(
+            "SELECT count(*) AS n FROM automation.run WHERE workflow_id = $1 AND created_at > now() - interval '24 hours'",
+            [wf.id],
+          );
+          if (Number(recent.rows[0]?.n ?? 0) >= wf.max_runs_per_day) {
+            limited += 1;
+            continue;
+          }
         }
         const run = await client.query<{ id: string }>(
           `INSERT INTO automation.run (workflow_id, event_id, mode) VALUES ($1, $2, $3)
@@ -99,7 +125,7 @@ export async function processEvents(pool: pg.Pool, limit = 100): Promise<Process
       }
       await client.query("UPDATE automation.event SET processed_at = now() WHERE id = $1", [ev.id]);
     }
-    return { events: events.rows.length, runsCreated, invalidWorkflows };
+    return { events: events.rows.length, runsCreated, invalidWorkflows, limited };
   });
 }
 
@@ -137,6 +163,7 @@ export async function runDueSteps(
 ): Promise<TickResult> {
   const now = opts.now ?? new Date();
   const tally: TickResult = { done: 0, simulated: 0, blocked: 0, failed: 0, skipped: 0 };
+  if (await isPaused(pool)) return tally;
   await withActor(pool, null, async (client) => {
     const due = await client.query<DueStep>(
       `SELECT s.id AS step_id, s.run_id, s.action_type, s.params, r.mode,
