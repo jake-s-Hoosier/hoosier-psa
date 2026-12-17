@@ -15,6 +15,7 @@ import { FormsPage } from "./FormsPage";
 import { HomePage } from "./HomePage";
 import { Icon } from "./Icons";
 import { LoginPage } from "./LoginPage";
+import { LookPicker, useSavedLook } from "./LookPicker";
 import { MailPage } from "./MailPage";
 import { MyDayPage } from "./MyDayPage";
 import { OpportunitiesPage } from "./OpportunitiesPage";
@@ -39,6 +40,7 @@ import {
   getSystemStatus,
   getTimer,
 } from "./api";
+import { useLook } from "./look";
 import { navigate, useRoute } from "./router";
 import { useTheme } from "./theme";
 
@@ -171,6 +173,9 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
   const memberId = me?.member.id ?? devMemberId;
   const [navCollapsed, toggleNav] = useNavCollapsed();
   const [theme, toggleTheme] = useTheme();
+  const look = useLook();
+  const [pickingLook, setPickingLook] = useState(false);
+  useSavedLook();
   // In local dev mode there is no sign-in, so the UI cannot know; it shows everything and the API decides.
   const held = me ? new Set(me.permissions) : null;
   const can = (key: string) => held === null || held.has(key);
@@ -247,13 +252,24 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
           )}
           <button
             type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={navCollapsed ? (theme === "dark" ? "Light mode" : "Dark mode") : undefined}
+            onClick={() => setPickingLook(true)}
+            aria-label="Choose a look"
+            title={navCollapsed ? "Choose a look" : undefined}
           >
-            <Icon name={theme === "dark" ? "sun" : "moon"} />
-            <span className="nav-label">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+            <Icon name="look" />
+            <span className="nav-label">Look</span>
           </button>
+          {look === "standard" && (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={navCollapsed ? (theme === "dark" ? "Light mode" : "Dark mode") : undefined}
+            >
+              <Icon name={theme === "dark" ? "sun" : "moon"} />
+              <span className="nav-label">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+            </button>
+          )}
           <button
             type="button"
             className="nav-toggle"
@@ -267,6 +283,7 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
           </button>
         </div>
       </nav>
+      {pickingLook && <LookPicker onClose={() => setPickingLook(false)} />}
       <div className="content">
         <EnvironmentBanner />
         {timer && <TimerBar timer={timer} onStopped={refreshTimer} />}

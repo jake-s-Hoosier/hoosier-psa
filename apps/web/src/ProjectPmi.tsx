@@ -28,6 +28,9 @@ const CHANGE_STATUS: Record<ProjectChange["status"], string> = {
   rejected: "Rejected",
   implemented: "Done",
 };
+const ROW = { display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" } as const;
+const GROW = { flex: "1 1 12rem", width: "auto" } as const;
+const FIT = { width: "auto" } as const;
 const level = (score: number) => (score >= 15 ? "High" : score >= 8 ? "Medium" : "Low");
 
 /** Risk register and change control, shown on a project's Plan card when PMI extras are on. */
@@ -83,8 +86,9 @@ export function ProjectPmiPanel({ projectId, canWrite }: { projectId: number; ca
       </HowTo>
       {error && <div className="state error">{error}</div>}
       <div className="muted small">
-        {s.openRisks} open risks ({s.highRisks} high) · {s.pendingChanges} changes waiting ·
-        approved changes add {money(s.approvedCostImpact)} and {s.approvedScheduleDays} days
+        {s.openRisks} open {s.openRisks === 1 ? "risk" : "risks"} ({s.highRisks} high) ·{" "}
+        {s.pendingChanges} {s.pendingChanges === 1 ? "change" : "changes"} waiting · approved
+        changes add {money(s.approvedCostImpact)} and {s.approvedScheduleDays} days
       </div>
 
       <b>Risk register</b>
@@ -150,9 +154,10 @@ export function ProjectPmiPanel({ projectId, canWrite }: { projectId: number; ca
         </table>
       )}
       {canWrite && (
-        <div className="field-row">
+        <div className="field-row" style={ROW}>
           <input
             className="input"
+            style={GROW}
             placeholder="New risk"
             value={rTitle}
             onChange={(e) => setRTitle(e.target.value)}
@@ -183,6 +188,7 @@ export function ProjectPmiPanel({ projectId, canWrite }: { projectId: number; ca
           </select>
           <input
             className="input"
+            style={GROW}
             placeholder="What we will do (optional)"
             value={rMit}
             onChange={(e) => setRMit(e.target.value)}
@@ -297,15 +303,17 @@ export function ProjectPmiPanel({ projectId, canWrite }: { projectId: number; ca
         </table>
       )}
       {canWrite && (
-        <div className="field-row">
+        <div className="field-row" style={ROW}>
           <input
             className="input"
+            style={GROW}
             placeholder="New change request"
             value={cTitle}
             onChange={(e) => setCTitle(e.target.value)}
           />
           <input
             className="input"
+            style={GROW}
             placeholder="Why (optional)"
             value={cReason}
             onChange={(e) => setCReason(e.target.value)}

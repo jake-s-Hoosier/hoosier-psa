@@ -1302,13 +1302,451 @@ a.tile:hover {
   width: 100%;
   max-width: 640px;
 }
-.gantt { overflow-x: auto; font-size: 0.8rem; }
-.gantt-row { display: flex; align-items: center; min-height: 1.8rem; border-bottom: 1px solid var(--color-border); }
-.gantt-label { flex: 0 0 11rem; padding-right: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gantt-track { position: relative; flex: 1; min-width: 28rem; height: 1.8rem; }
-.gantt-head .gantt-track { height: 1.4rem; }
-.gantt-tick { position: absolute; top: 0; transform: translateX(-50%); color: var(--color-text-muted); font-size: 0.7rem; }
-.gantt-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-border); opacity: 0.5; }
-.gantt-bar { position: absolute; top: 0.4rem; height: 1rem; min-width: 4px; background: color-mix(in srgb, var(--color-accent) 30%, transparent); border: 1px solid var(--color-accent); border-radius: 3px; overflow: hidden; }
-.gantt-done { display: block; height: 100%; background: var(--color-accent); }
-.gantt-milestone { position: absolute; top: 0.45rem; width: 0.9rem; height: 0.9rem; background: var(--color-accent); transform: translateX(-50%) rotate(45deg) scale(0.75); }
+.gantt {
+  overflow-x: auto;
+  font-size: 0.8rem;
+}
+.gantt-row {
+  display: flex;
+  align-items: center;
+  min-height: 1.8rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.gantt-label {
+  flex: 0 0 11rem;
+  padding-right: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gantt-track {
+  position: relative;
+  flex: 1;
+  min-width: 28rem;
+  height: 1.8rem;
+}
+.gantt-head .gantt-track {
+  height: 1.4rem;
+}
+.gantt-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--color-text-muted);
+  font-size: 0.7rem;
+}
+.gantt-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border);
+  opacity: 0.5;
+}
+.gantt-bar {
+  position: absolute;
+  top: 0.4rem;
+  height: 1rem;
+  min-width: 4px;
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  border: 1px solid var(--color-accent);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.gantt-done {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+}
+.gantt-milestone {
+  position: absolute;
+  top: 0.45rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  background: var(--color-accent);
+  transform: translateX(-50%) rotate(45deg) scale(0.75);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Looks: optional per-person skins (see look.ts). Chosen with data-look on <html>; "standard" sets nothing.
+   Each look is a full token set, so it also replaces light/dark, and the dark toggle is hidden while one is on.
+   Declared last so it wins over the dark theme block at equal specificity.
+   --------------------------------------------------------------------------------------------------------------- */
+.icon-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Segoe UI Emoji", "Apple Color Emoji", "Noto Sans Symbols 2",
+    "Noto Color Emoji", sans-serif;
+}
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+.look-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  text-align: left;
+  padding: var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.look-card:hover {
+  background: var(--color-hover);
+}
+.look-card[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+.look-swatch {
+  display: flex;
+  width: 100%;
+  height: 18px;
+  border-radius: calc(var(--radius) / 2);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+.look-swatch span {
+  flex: 1;
+}
+.look-sample {
+  font-family: "Segoe UI Symbol", "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
+  font-size: 18px;
+  letter-spacing: 2px;
+  line-height: 1.3;
+}
+
+/* Commodore 64: light blue on blue, the typewriter font, a border frame and a blinking cursor. */
+:root[data-look="c64"] {
+  --font-sans: "Lucida Console", "Courier New", Courier, monospace;
+  --font-mono: "Lucida Console", "Courier New", Courier, monospace;
+  --color-bg: #40318d;
+  --color-surface: #352879;
+  --color-border: #887ecb;
+  --color-text: #c8c0ff;
+  --color-text-muted: #9b91e6;
+  --color-accent: #887ecb;
+  --color-accent-contrast: #20164f;
+  --color-accent-soft: #4b3da3;
+  --color-link: #ffffff;
+  --color-danger: #ff8f8f;
+  --color-nav-bg: #2a1f66;
+  --color-nav-text: #bdb4ff;
+  --color-nav-active: #ffffff;
+  --color-band: #3b2d86;
+  --color-hover: #4b3da3;
+  --color-head: #2a1f66;
+  --color-notice-bg: #4b3da3;
+  --color-notice-border: #ffff80;
+  --color-notice-text: #ffff80;
+  --color-note-internal: #4b3da3;
+  --tone-ok-bg: #1f5a3b;
+  --tone-ok-fg: #a8ffc8;
+  --tone-warn-bg: #5a5a1f;
+  --tone-warn-fg: #ffff80;
+  --tone-bad-bg: #7a2a2a;
+  --tone-bad-fg: #ffb3b3;
+  --tone-info-bg: #2a4a7a;
+  --tone-info-fg: #b3d4ff;
+  --tone-neutral-bg: #4b3da3;
+  --tone-neutral-fg: #c8c0ff;
+  --radius: 0;
+  --shadow-sm: none;
+  color-scheme: dark;
+}
+:root[data-look="c64"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border: 10px solid #887ecb;
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="c64"] .nav button,
+:root[data-look="c64"] .btn,
+:root[data-look="c64"] .input,
+:root[data-look="c64"] .dialog,
+:root[data-look="c64"] .card {
+  border-radius: 0;
+}
+:root[data-look="c64"] .nav button[aria-current="page"] {
+  background: #c8c0ff;
+  color: #2a1f66;
+  box-shadow: none;
+}
+:root[data-look="c64"] .nav button[aria-current="page"] .icon {
+  color: #2a1f66;
+}
+:root[data-look="c64"] h1::after {
+  content: "\2588";
+  margin-left: 6px;
+  animation: look-blink 1s steps(1) infinite;
+}
+:root[data-look="c64"] h1,
+:root[data-look="c64"] h2,
+:root[data-look="c64"] h3 {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+:root[data-look="c64"] .btn.primary {
+  background: #c8c0ff;
+  color: #20164f;
+  border-color: #c8c0ff;
+}
+@keyframes look-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="c64"] h1::after {
+    animation: none;
+  }
+}
+
+/* 1920s jazz: black and gold art deco, a high-contrast serif, wide-set capitals and a gold frame. */
+:root[data-look="jazz"] {
+  --font-sans: "Didot", "Bodoni MT", "Playfair Display", "Palatino Linotype", Georgia, serif;
+  --color-bg: #12100e;
+  --color-surface: #1c1814;
+  --color-border: #5c4a1d;
+  --color-text: #f3e7c9;
+  --color-text-muted: #b7a77f;
+  --color-accent: #d4af37;
+  --color-accent-contrast: #12100e;
+  --color-accent-soft: #2c2410;
+  --color-link: #e9c85a;
+  --color-danger: #ff8f7a;
+  --color-nav-bg: #0a0908;
+  --color-nav-text: #cdbb8a;
+  --color-nav-active: #f7e08a;
+  --color-band: #211c16;
+  --color-hover: #2a231a;
+  --color-head: #241e16;
+  --color-notice-bg: #2b2210;
+  --color-notice-border: #8a6d1c;
+  --color-notice-text: #f0d27a;
+  --color-note-internal: #3a3010;
+  --tone-ok-bg: #1d3a2a;
+  --tone-ok-fg: #9fe0b5;
+  --tone-warn-bg: #3d3112;
+  --tone-warn-fg: #f3d27a;
+  --tone-bad-bg: #4a1f1c;
+  --tone-bad-fg: #ffb0a6;
+  --tone-info-bg: #1f2c44;
+  --tone-info-fg: #b0c8f0;
+  --tone-neutral-bg: #2a251d;
+  --tone-neutral-fg: #cdbb8a;
+  --radius: 2px;
+  --shadow-sm: 0 1px 0 rgb(212 175 55 / 25%);
+  color-scheme: dark;
+}
+:root[data-look="jazz"] body::before {
+  content: "";
+  position: fixed;
+  inset: 6px;
+  border: 3px double #d4af37;
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="jazz"] h1,
+:root[data-look="jazz"] h2,
+:root[data-look="jazz"] h3 {
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-weight: 400;
+  color: #f7e08a;
+}
+:root[data-look="jazz"] .nav button,
+:root[data-look="jazz"] .btn,
+:root[data-look="jazz"] .input,
+:root[data-look="jazz"] .dialog,
+:root[data-look="jazz"] .card {
+  border-radius: 2px;
+}
+:root[data-look="jazz"] .nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 0 #d4af37;
+}
+:root[data-look="jazz"] .nav button[aria-current="page"] .icon {
+  color: #f7e08a;
+}
+:root[data-look="jazz"] .btn.primary {
+  background: linear-gradient(#e9c85a, #b8932a);
+  color: #12100e;
+  border-color: #d4af37;
+}
+:root[data-look="jazz"] .nav-label {
+  letter-spacing: 1px;
+}
+
+/* Heavy metal: black and blood red, blocky capitals, hard edges. */
+:root[data-look="metal"] {
+  --font-sans: "Bahnschrift", "Arial Narrow", "Segoe UI", Impact, sans-serif;
+  --color-bg: #0a0a0a;
+  --color-surface: #141414;
+  --color-border: #3a0d12;
+  --color-text: #e8e8e8;
+  --color-text-muted: #9a9a9a;
+  --color-accent: #c8102e;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #2a0a0f;
+  --color-link: #ff4a5e;
+  --color-danger: #ff6b6b;
+  --color-nav-bg: #000000;
+  --color-nav-text: #b5b5b5;
+  --color-nav-active: #ffffff;
+  --color-band: #101010;
+  --color-hover: #1d1d1d;
+  --color-head: #1a1a1a;
+  --color-notice-bg: #2a1a05;
+  --color-notice-border: #7a4a00;
+  --color-notice-text: #ffb347;
+  --color-note-internal: #2e2a0a;
+  --tone-ok-bg: #12301c;
+  --tone-ok-fg: #7fe0a0;
+  --tone-warn-bg: #3a2a08;
+  --tone-warn-fg: #ffc04d;
+  --tone-bad-bg: #4a0d14;
+  --tone-bad-fg: #ff8f9c;
+  --tone-info-bg: #1a2238;
+  --tone-info-fg: #9db8f0;
+  --tone-neutral-bg: #222222;
+  --tone-neutral-fg: #bdbdbd;
+  --radius: 0;
+  --shadow-sm: 0 0 0 1px #3a0d12;
+  color-scheme: dark;
+}
+:root[data-look="metal"] h1,
+:root[data-look="metal"] h2,
+:root[data-look="metal"] h3 {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 800;
+  text-shadow: 0 0 10px rgb(200 16 46 / 55%);
+}
+:root[data-look="metal"] .nav button,
+:root[data-look="metal"] .btn,
+:root[data-look="metal"] .input,
+:root[data-look="metal"] .dialog,
+:root[data-look="metal"] .card {
+  border-radius: 0;
+}
+:root[data-look="metal"] .nav-label {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+:root[data-look="metal"] .nav button[aria-current="page"] {
+  background: #c8102e;
+  box-shadow: none;
+}
+:root[data-look="metal"] .nav button[aria-current="page"] .icon {
+  color: #fff;
+}
+:root[data-look="metal"] .btn.primary {
+  background: #c8102e;
+  border-color: #ff4a5e;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* Hipster: cream paper and coffee, teal accents, a typewriter-ish serif, soft stitched edges. */
+:root[data-look="hipster"] {
+  --font-sans: "Rockwell", "Courier Prime", "Roboto Slab", "Palatino Linotype", Georgia, serif;
+  --color-bg: #f1e7d2;
+  --color-surface: #fbf6ea;
+  --color-border: #d3c3a0;
+  --color-text: #3b2f2a;
+  --color-text-muted: #7a6a5c;
+  --color-accent: #2f6e68;
+  --color-accent-contrast: #fbf6ea;
+  --color-accent-soft: #dcebe6;
+  --color-link: #b4532a;
+  --color-danger: #a8321f;
+  --color-nav-bg: #3b2f2a;
+  --color-nav-text: #e6d9bd;
+  --color-nav-active: #fbf6ea;
+  --color-band: #f6eedb;
+  --color-hover: #ebdfc3;
+  --color-head: #efe4cb;
+  --color-notice-bg: #f8e8c4;
+  --color-notice-border: #d9b36a;
+  --color-notice-text: #7a5a14;
+  --color-note-internal: #f5e8a8;
+  --tone-ok-bg: #d6e8d2;
+  --tone-ok-fg: #2d5a2a;
+  --tone-warn-bg: #f6e1b0;
+  --tone-warn-fg: #7a5400;
+  --tone-bad-bg: #f1cbc0;
+  --tone-bad-fg: #8a2a18;
+  --tone-info-bg: #d4e4e8;
+  --tone-info-fg: #1f5560;
+  --tone-neutral-bg: #e6dcc4;
+  --tone-neutral-fg: #5a4c40;
+  --radius: 14px;
+  --shadow-sm: 0 2px 0 rgb(59 47 42 / 12%);
+  color-scheme: light;
+}
+:root[data-look="hipster"] .card {
+  border-style: dashed;
+  border-width: 2px;
+}
+:root[data-look="hipster"] h1,
+:root[data-look="hipster"] h2,
+:root[data-look="hipster"] h3 {
+  text-transform: lowercase;
+  letter-spacing: 0.3px;
+  font-weight: 700;
+}
+:root[data-look="hipster"] .nav button,
+:root[data-look="hipster"] .btn,
+:root[data-look="hipster"] .input,
+:root[data-look="hipster"] .dialog {
+  border-radius: 14px;
+}
+:root[data-look="hipster"] .nav button[aria-current="page"] {
+  background: #2f6e68;
+  box-shadow: none;
+}
+:root[data-look="hipster"] .nav button[aria-current="page"] .icon {
+  color: #fbf6ea;
+}
+:root[data-look="hipster"] .btn.primary {
+  background: #2f6e68;
+  border-color: #2f6e68;
+}
+
+/* The environment banner keeps its meaning (shadow, test, production) but follows the look's palette. */
+:root[data-look="c64"] .env-banner,
+:root[data-look="jazz"] .env-banner,
+:root[data-look="metal"] .env-banner {
+  background: var(--color-notice-bg);
+  color: var(--color-notice-text);
+  border-bottom-color: var(--color-notice-border);
+}
+:root[data-look="c64"] .env-banner.env-shadow,
+:root[data-look="jazz"] .env-banner.env-shadow,
+:root[data-look="metal"] .env-banner.env-shadow {
+  background: var(--tone-info-bg);
+  color: var(--tone-info-fg);
+}
+:root[data-look="c64"] .env-banner.env-production,
+:root[data-look="jazz"] .env-banner.env-production,
+:root[data-look="metal"] .env-banner.env-production {
+  background: var(--tone-bad-bg);
+  color: var(--tone-bad-fg);
+}
+:root[data-look="hipster"] .env-banner {
+  background: var(--color-notice-bg);
+  color: var(--color-notice-text);
+}

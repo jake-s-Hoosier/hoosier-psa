@@ -554,8 +554,12 @@ export function ProjectAiaPanel(props: { projectId: number; canWrite: boolean; c
                       <td className="num">{usd(a.retainageHeld)}</td>
                       <td className="num">{usd(a.currentDue)}</td>
                       <td>
-                        <Link to={`/billing/${a.invoiceId}`}>{a.invoiceNumber ?? "Draft"}</Link> (
-                        {a.invoiceStatus})
+                        <Link to={`/billing/${a.invoiceId}`}>
+                          {a.invoiceNumber ?? "Draft invoice"}
+                        </Link>
+                        {a.invoiceNumber === null && a.invoiceStatus === "draft"
+                          ? ""
+                          : ` (${a.invoiceStatus})`}
                       </td>
                       <td>
                         <button

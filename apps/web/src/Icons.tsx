@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { glyphFor, useLook } from "./look";
 
 /** Monoline navigation icons: 24px grid, 1.6 stroke, round caps, drawn in the current text colour. */
 const PATHS: Record<string, ReactNode> = {
@@ -132,6 +133,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M9 12l2.2 2.2L15.5 10" />
     </>
   ),
+  look: (
+    <>
+      <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-.9 2-1.8 0-1.2-1-1.6-1-2.7 0-1 .8-1.7 1.9-1.7H17a3.5 3.5 0 0 0 3.5-3.5C20.5 6.7 16.8 3.5 12 3.5z" />
+      <path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01" />
+    </>
+  ),
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   sun: (
     <>
@@ -156,6 +163,20 @@ const PATHS: Record<string, ReactNode> = {
 };
 
 export function Icon(props: { name: string; size?: number }) {
+  const look = useLook();
+  const glyph = look === "standard" ? undefined : glyphFor(look, props.name);
+  if (glyph) {
+    const px = props.size ?? 20;
+    return (
+      <span
+        className="icon icon-glyph"
+        style={{ width: px, height: px, fontSize: Math.round(px * 0.85) }}
+        aria-hidden="true"
+      >
+        {glyph}
+      </span>
+    );
+  }
   const size = props.size ?? 20;
   return (
     <svg
