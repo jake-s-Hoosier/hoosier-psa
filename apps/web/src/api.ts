@@ -1642,3 +1642,67 @@ export const updateLeadForm = (id: number, body: Record<string, unknown>) =>
   request<LeadForm>("PATCH", `/api/v1/forms/${id}`, body);
 export const listFormSubmissions = (id: number, signal?: AbortSignal) =>
   get<{ items: FormSubmission[] }>(`/api/v1/forms/${id}/submissions`, signal);
+
+// ---- Project risk register and change control (PMI extras) -----------------------------------------------------
+export interface ProjectRisk {
+  id: number;
+  title: string;
+  description: string | null;
+  probability: number;
+  impact: number;
+  score: number;
+  status: "open" | "mitigating" | "occurred" | "closed";
+  mitigation: string | null;
+  ownerMemberId: number | null;
+  reviewDate: string | null;
+}
+export interface ProjectChange {
+  id: number;
+  number: number;
+  title: string;
+  description: string | null;
+  reason: string | null;
+  costImpact: string;
+  scheduleImpactDays: number;
+  status: "draft" | "submitted" | "approved" | "rejected" | "implemented";
+  requestedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+export interface ProjectPmi {
+  enabled: boolean;
+  risks: ProjectRisk[];
+  changes: ProjectChange[];
+  summary: {
+    openRisks: number;
+    highRisks: number;
+    pendingChanges: number;
+    approvedCostImpact: string;
+    approvedScheduleDays: number;
+  };
+}
+export const getProjectPmi = (projectId: number, signal?: AbortSignal) =>
+  get<ProjectPmi>(`/api/v1/projects/${projectId}/pmi`, signal);
+export const addProjectRisk = (projectId: number, body: Record<string, unknown>) =>
+  request<{ id: number }>("POST", `/api/v1/projects/${projectId}/risks`, body);
+export const updateProjectRisk = (
+  projectId: number,
+  riskId: number,
+  body: Record<string, unknown>,
+) => request<{ id: number }>("PATCH", `/api/v1/projects/${projectId}/risks/${riskId}`, body);
+export const deleteProjectRisk = (projectId: number, riskId: number) =>
+  request<undefined>("DELETE", `/api/v1/projects/${projectId}/risks/${riskId}`);
+export const addProjectChange = (projectId: number, body: Record<string, unknown>) =>
+  request<{ id: number }>("POST", `/api/v1/projects/${projectId}/changes`, body);
+export const projectChangeAction = (
+  projectId: number,
+  changeId: number,
+  action: "submit" | "decide" | "implement",
+  body: Record<string, unknown> = {},
+) =>
+  request<{ id: number }>(
+    "POST",
+    `/api/v1/projects/${projectId}/changes/${changeId}/${action}`,
+    body,
+  );

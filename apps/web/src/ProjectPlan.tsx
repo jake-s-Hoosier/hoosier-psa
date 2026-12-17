@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { HowTo } from "./HowTo";
+import { ProjectPmiPanel } from "./ProjectPmi";
 import {
   type Methodology,
   type PlanTask,
@@ -194,7 +195,7 @@ export function ProjectPlanPanel(props: {
               <p className="muted small">{METHODS.find((m) => m.value === method)?.help}</p>
               <label>
                 <input type="checkbox" checked={pmi} onChange={(e) => setPmi(e.target.checked)} />{" "}
-                Include PMI extras (risk register and change control, coming next)
+                Include PMI extras (risk register and change control)
               </label>
               <div>
                 <button
@@ -578,6 +579,7 @@ export function ProjectPlanPanel(props: {
           )}
         </>
       )}
+      {plan?.settings.pmiTools && <ProjectPmiPanel projectId={projectId} canWrite={canWrite} />}
     </div>
   );
 }

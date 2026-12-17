@@ -44,6 +44,7 @@ import { procurementRoutes } from "./routes/procurement.js";
 import { productRoutes } from "./routes/products.js";
 import { projectAiaRoutes } from "./routes/project-aia.js";
 import { projectPlanRoutes } from "./routes/project-plan.js";
+import { projectPmiRoutes } from "./routes/project-pmi.js";
 import { projectRoutes } from "./routes/projects.js";
 import { reportRoutes } from "./routes/reports.js";
 import { salesRoutes } from "./routes/sales.js";
@@ -252,6 +253,7 @@ export function buildApp({ pool, config, invoiceMail, qbwc }: AppDeps): FastifyI
   app.register(ticketChargeRoutes, { prefix: "/api/v1/tickets" });
   app.register(projectRoutes, { prefix: "/api/v1/projects" });
   app.register(projectPlanRoutes, { prefix: "/api/v1/projects" });
+  app.register(projectPmiRoutes, { prefix: "/api/v1/projects" });
   app.register(projectAiaRoutes, { prefix: "/api/v1/projects" });
   app.register(dispatchRoutes, { prefix: "/api/v1/dispatch" });
   app.register(procurementRoutes, { prefix: "/api/v1/procurement" });
