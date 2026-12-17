@@ -14,6 +14,7 @@ import {
   setCompanyLifecycle,
 } from "./api";
 import { msg } from "./common";
+import { Link } from "./router";
 
 const when = (iso: string) => new Date(iso).toLocaleString();
 
@@ -204,7 +205,16 @@ export function CrmEngagementPanel({
       {timeline?.map((t) => (
         <div className="note" key={`${t.recordSource}-${t.id}`}>
           <div>
-            <Pill label={t.kind} tone="info" /> <strong>{t.subject}</strong>
+            <Pill label={t.kind} tone="info" />{" "}
+            <strong>
+              {t.recordSource === "ticket" ? (
+                <Link to={`/tickets/${t.id}`}>{t.subject}</Link>
+              ) : t.recordSource === "invoice" ? (
+                <Link to={`/billing/${t.id}`}>{t.subject}</Link>
+              ) : (
+                t.subject
+              )}
+            </strong>
             {t.origin === "automation" && <span className="muted"> (by automation)</span>}
             {t.dueDate && <span className="muted"> due {t.dueDate}</span>}
             {t.completedAt && <span className="muted"> done</span>}

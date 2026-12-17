@@ -279,22 +279,115 @@ export const crmEngagementRoutes: FastifyPluginAsync = async (app) => {
         LIMIT $2`,
       [id, q.limit],
     );
+    const base = rows.map((r) => ({
+      recordSource: r.record_source,
+      id: Number(r.id),
+      contactId: r.contact_id === null ? null : Number(r.contact_id),
+      opportunityId: r.opportunity_id === null ? null : Number(r.opportunity_id),
+      kind: r.kind,
+      direction: r.direction,
+      subject: r.subject,
+      body: r.body,
+      occurredAt: r.occurred_at,
+      dueDate: r.due_date,
+      completedAt: r.completed_at,
+      assigned: r.assigned,
+      origin: r.origin,
+    }));
+
+    // Tickets, invoices and payments sit on the same timeline for people who may see them.
+    const extras: typeof base = [];
+    const perms = req.permissions;
+    const mk = (
+      recordSource: string,
+      id: string,
+      subject: string,
+      body: string | null,
+      occurredAt: Date | string,
+    ) => ({
+      recordSource,
+      id: Number(id),
+      contactId: null,
+      opportunityId: null,
+      kind: recordSource,
+      direction: null,
+      subject,
+      body,
+      occurredAt: occurredAt as unknown as Date,
+      dueDate: null,
+      completedAt: null,
+      assigned: null,
+      origin: "system" as string,
+    });
+    if (perms?.has("service.ticket.read")) {
+      const r = await app.pool.query<{
+        id: string;
+        summary: string;
+        status: string;
+        created_at: Date;
+      }>(
+        `SELECT t.id, t.summary, s.name AS status, t.entered_at AS created_at
+           FROM service.ticket t JOIN service.board_status s ON s.id = t.status_id
+          WHERE t.company_id = $1 ORDER BY t.entered_at DESC LIMIT $2`,
+        [id, q.limit],
+      );
+      for (const x of r.rows)
+        extras.push(
+          mk("ticket", x.id, `Ticket #${x.id}: ${x.summary}`, `Status: ${x.status}`, x.created_at),
+        );
+    }
+    if (perms?.has("billing.invoice.read")) {
+      const r = await app.pool.query<{
+        id: string;
+        invoice_number: string | null;
+        status: string;
+        total: string;
+        posted_at: Date;
+      }>(
+        `SELECT id, invoice_number, status, total, COALESCE(posted_at, created_at) AS posted_at
+           FROM billing.invoice WHERE company_id = $1 AND status <> 'draft'
+          ORDER BY COALESCE(posted_at, created_at) DESC LIMIT $2`,
+        [id, q.limit],
+      );
+      for (const x of r.rows)
+        extras.push(
+          mk(
+            "invoice",
+            x.id,
+            `Invoice ${x.invoice_number ?? x.id}: $${x.total}`,
+            `Status: ${x.status}`,
+            x.posted_at,
+          ),
+        );
+    }
+    if (perms?.has("billing.payment.read")) {
+      const r = await app.pool.query<{
+        id: string;
+        amount: string;
+        reference: string | null;
+        received_on: string;
+      }>(
+        `SELECT id, amount, reference, to_char(received_on, 'YYYY-MM-DD') AS received_on
+           FROM payments.payment WHERE company_id = $1 AND status = 'posted'
+          ORDER BY received_on DESC, id DESC LIMIT $2`,
+        [id, q.limit],
+      );
+      for (const x of r.rows)
+        extras.push(
+          mk(
+            "payment",
+            x.id,
+            `Payment received: $${x.amount}`,
+            x.reference ? `Reference: ${x.reference}` : null,
+            x.received_on,
+          ),
+        );
+    }
+    const when = (d: Date | string) => new Date(d).getTime();
     return {
-      items: rows.map((r) => ({
-        recordSource: r.record_source,
-        id: Number(r.id),
-        contactId: r.contact_id === null ? null : Number(r.contact_id),
-        opportunityId: r.opportunity_id === null ? null : Number(r.opportunity_id),
-        kind: r.kind,
-        direction: r.direction,
-        subject: r.subject,
-        body: r.body,
-        occurredAt: r.occurred_at,
-        dueDate: r.due_date,
-        completedAt: r.completed_at,
-        assigned: r.assigned,
-        origin: r.origin,
-      })),
+      items: [...base, ...extras]
+        .sort((a, b) => when(b.occurredAt) - when(a.occurredAt))
+        .slice(0, q.limit),
     };
   });
 
