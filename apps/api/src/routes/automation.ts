@@ -17,6 +17,7 @@ import {
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { processEvents, runDueSteps } from "../automation/engine.js";
+import { runDueEnrollments } from "../automation/sequences.js";
 import { HttpError } from "../errors.js";
 
 interface WorkflowRow {
@@ -248,7 +249,8 @@ export const automationRoutes: FastifyPluginAsync = async (app) => {
   app.post("/tick", manage, async () => {
     const planned = await processEvents(app.pool);
     const executed = await runDueSteps(app.pool);
-    return { planned, executed };
+    const sequences = await runDueEnrollments(app.pool);
+    return { planned, executed, sequences };
   });
 
   app.get("/runs", read, async (req) => {

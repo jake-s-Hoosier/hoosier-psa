@@ -1,6 +1,7 @@
 import { assertSafeTarget, checkWriteAccess, createPool, readMarker } from "@hoosier/db";
 import { buildApp } from "./app.js";
 import { syncPermissions } from "./auth/permissions.js";
+import { startAutomationWorker } from "./automation/worker.js";
 import { loadConfig } from "./config.js";
 import { GraphMailSource } from "./mail/graph.js";
 import { startPoller } from "./mail/poller.js";
@@ -96,9 +97,20 @@ async function main(): Promise<void> {
     app.log.info({ everySeconds: config.MAIL_POLL_INTERVAL_SECONDS }, "mail polling started");
   }
 
+  let stopAutomation: (() => void) | undefined;
+  if (config.AUTOMATION_WORKER_ENABLED) {
+    stopAutomation = startAutomationWorker(
+      pool,
+      config.AUTOMATION_INTERVAL_SECONDS * 1000,
+      app.log,
+    );
+    app.log.info({ everySeconds: config.AUTOMATION_INTERVAL_SECONDS }, "automation worker started");
+  }
+
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info({ signal }, "shutting down");
     stopMail?.();
+    stopAutomation?.();
     await app.close();
     await pool.end();
     process.exit(0);

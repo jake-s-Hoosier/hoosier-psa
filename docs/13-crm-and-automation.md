@@ -47,10 +47,35 @@ Actions: `create_task`, `add_note`, `set_lifecycle_stage`, `adjust_lead_score` (
 4. Enable it, make a change (move an opportunity's stage), `POST /api/v1/automation/tick`
 5. `GET /api/v1/automation/runs` and `/runs/:id` to read the outcome
 
+## Screens (added after the first slice)
+
+- **Automation** (menu): capture switch, "Run the engine now", workflow list and editor (conditions as rows, actions as a
+  JSON list with one-click examples, a "show what it would do" test), and the run log with step detail.
+- **Segments** (menu): build a filter from the whitelisted fields, see who is in it.
+- **Sequences** (menu): define steps and waits, see who is enrolled, stop an enrolment. Enrol a contact from the
+  Relationship panel on a company page.
+- **Relationship panel** on the company page: lifecycle stage, lead score, one timeline, add a note, call, email, meeting
+  or task, mark a task done.
+
+## Sequences (tracks)
+
+Migration 0030. A sequence is an ordered list of steps (task, call, or email draft) with a wait in days before each.
+A person enrols a contact by hand; when a step falls due the engine adds it to the company timeline for the owner.
+**An email step only ever creates a draft** ("DRAFT (not sent): ..."); nothing here sends mail. A contact who opted
+out of marketing gets a note instead of a draft. A contact can be in a sequence once at a time; stopping is by hand for
+now (stop-on-reply arrives with the mail layer). Defining sequences needs `automation.manage`; enrolling and stopping
+need `crm.company.write`.
+
+## Scheduled worker
+
+`AUTOMATION_WORKER_ENABLED=true` (with `AUTOMATION_INTERVAL_SECONDS`, default 60, minimum 15) runs the engine tick
+(plan events, run due steps, hand out due sequence steps) on a timer. Off by default; the API refuses to start with it on in
+the read-only shadow or without `DB_WRITE_MODE=read_write`. Workflows still need to be enabled, and are dry-run until
+switched live.
+
 ## Not built yet (next slices)
 
-- Screens: Automation list/editor/run log; lifecycle, score and timeline on the company page; segments.
-- Sequences ("tracks") with stop-on-reply, send windows and daily caps; needs the mail layer below.
+- Sequences: stop on reply, send windows and daily caps (needs the mail layer below).
 - Campaigns, forms and landing pages; marketing email through a separate sender (never the M365 mailbox).
 - Several pipelines; ticket, call (RingCentral) and mail items on the timeline; Apollo and custom-tool connectors.
-- A scheduled worker calling the tick; per-workflow run limits and an admin "pause all".
+- Friendlier action editor (the prototype edits actions as a JSON list); per-workflow run limits and an admin "pause all".

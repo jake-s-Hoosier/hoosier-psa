@@ -350,6 +350,8 @@ suite("automation engine and CRM engagement (integration)", () => {
       lifecycleStage: "Lead",
       leadScore: 35,
     });
+    const current = await call("GET", `/api/v1/crm/companies/${companyId}/lifecycle`);
+    expect(current.json()).toEqual(set.json());
     expect(
       (
         await call("PUT", `/api/v1/crm/companies/${companyId}/lifecycle`, {

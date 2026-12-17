@@ -193,6 +193,26 @@ export const crmEngagementRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
+  app.get("/companies/:id/lifecycle", read, async (req) => {
+    const { id } = params.parse(req.params);
+    await requireCompany(id);
+    const { rows } = await app.pool.query<{
+      lifecycle_stage_id: string | null;
+      stage: string | null;
+      lead_score: number;
+    }>(
+      `SELECT c.lifecycle_stage_id, ls.name::text AS stage, c.lead_score
+         FROM crm.company c LEFT JOIN crm.lifecycle_stage ls ON ls.id = c.lifecycle_stage_id WHERE c.id = $1`,
+      [id],
+    );
+    const r = rows[0];
+    return {
+      lifecycleStageId: r?.lifecycle_stage_id == null ? null : Number(r.lifecycle_stage_id),
+      lifecycleStage: r?.stage ?? null,
+      leadScore: r?.lead_score ?? 0,
+    };
+  });
+
   app.put("/companies/:id/lifecycle", write, async (req) => {
     const { id } = params.parse(req.params);
     const body = lifecycleInput.parse(req.body);

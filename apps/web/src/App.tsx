@@ -2,6 +2,7 @@ import type { TimeEntry } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { AdminPage } from "./AdminPage";
 import { AgreementsPage } from "./AgreementsPage";
+import { AutomationPage } from "./AutomationPage";
 import { BillingPage } from "./BillingPage";
 import { Brand, brandForPage } from "./Brand";
 import { CatalogPage } from "./CatalogPage";
@@ -18,6 +19,8 @@ import { ProjectsPage } from "./ProjectsPage";
 import { PurchasingPage } from "./PurchasingPage";
 import { QuickBooksPage } from "./QuickBooksPage";
 import { ReportsPage } from "./ReportsPage";
+import { SegmentsPage } from "./SegmentsPage";
+import { SequencesPage } from "./SequencesPage";
 import { TicketsPage } from "./TicketsPage";
 import { TimePage } from "./TimePage";
 import { TimerBar } from "./TimerBar";
@@ -39,6 +42,8 @@ import { useTheme } from "./theme";
 const NAV = [
   { id: "home", label: "Home", ready: true },
   { id: "companies", label: "Companies", ready: true, perm: "crm.company.read" },
+  { id: "segments", label: "Segments", ready: true, perm: "crm.company.read" },
+  { id: "sequences", label: "Sequences", ready: true, perm: "crm.company.read" },
   { id: "opportunities", label: "Opportunities", ready: true, perm: "sales.opportunity.read" },
   { id: "tickets", label: "Service tickets", ready: true, perm: "service.ticket.read" },
   { id: "time", label: "Time", ready: true, perm: "timekeeping.time.read_own" },
@@ -51,6 +56,7 @@ const NAV = [
   { id: "billing", label: "Billing", ready: true, perm: "billing.invoice.read" },
   { id: "reports", label: "Reports", ready: true, perm: "reports.read" },
   { id: "quickbooks", label: "QuickBooks", ready: true, perm: "accounting.export" },
+  { id: "automation", label: "Automation", ready: true, perm: "automation.read" },
   { id: "mail", label: "Email", ready: true, perm: "service.mailbox.manage" },
   { id: "admin", label: "Access", ready: true, perm: "iam.manage" },
 ] as const;
@@ -322,6 +328,18 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
             <ProjectsPage can={can} lookups={lookups} routeId={route.id} />
           )}
           {page === "quickbooks" && can("accounting.export") && <QuickBooksPage />}
+          {page === "sequences" && can("crm.company.read") && (
+            <SequencesPage
+              canManage={can("automation.manage")}
+              canWrite={can("crm.company.write")}
+            />
+          )}
+          {page === "segments" && can("crm.company.read") && (
+            <SegmentsPage canWrite={can("crm.company.write")} />
+          )}
+          {page === "automation" && can("automation.read") && (
+            <AutomationPage canManage={can("automation.manage")} />
+          )}
           {page === "mail" && can("service.mailbox.manage") && <MailPage />}
           {page === "admin" && can("iam.manage") && <AdminPage />}
           {!firstReady && (

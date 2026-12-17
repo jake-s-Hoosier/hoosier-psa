@@ -10,6 +10,19 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M8 8h2M8 12h2M8 16h2M16.5 14h.01M16.5 17h.01" />
     </>
   ),
+  sequences: (
+    <>
+      <path d="M4 6h10M4 12h14M4 18h8" />
+      <path d="M17 5l3 1-1 3M17 17l3 1-1 3" />
+    </>
+  ),
+  segments: (
+    <>
+      <circle cx="9" cy="9" r="3.5" />
+      <path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+      <path d="M16 6.5a3 3 0 0 1 0 5.8M18 14c2 .7 3 2.3 3 5" />
+    </>
+  ),
   opportunities: (
     <>
       <path d="M3 17l6-6 4 4 7-8" />
@@ -75,6 +88,11 @@ const PATHS: Record<string, ReactNode> = {
     <>
       <path d="M4 7.5c0-1.4 3.6-2.5 8-2.5s8 1.1 8 2.5-3.6 2.5-8 2.5-8-1.1-8-2.5z" />
       <path d="M4 7.5v9c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-9M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5" />
+    </>
+  ),
+  automation: (
+    <>
+      <path d="M13 3L5 13.5h6L10 21l8-10.5h-6z" />
     </>
   ),
   reports: (

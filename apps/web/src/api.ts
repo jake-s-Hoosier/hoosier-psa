@@ -1085,3 +1085,230 @@ export type AuditEntity =
   | "invoice";
 export const getAudit = (entity: AuditEntity, id: number, signal?: AbortSignal) =>
   get<{ items: AuditEntry[] }>(`/api/v1/audit/${entity}/${id}`, signal);
+
+// --- Automation (prototype) ---
+export interface AutomationStatus {
+  captureEvents: boolean;
+  pendingEvents: number;
+  workflows: number;
+  enabledWorkflows: number;
+  pendingSteps: number;
+}
+export interface AutomationCatalog {
+  events: { type: string; description: string; fields: string[] }[];
+  conditionOps: string[];
+  actions: { type: string; external: boolean }[];
+}
+export interface AutomationCondition {
+  field: string;
+  op: string;
+  value?: unknown;
+}
+export interface AutomationWorkflow {
+  id: number;
+  name: string;
+  description: string | null;
+  triggerEvent: string;
+  conditions: AutomationCondition[];
+  actions: Record<string, unknown>[];
+  isEnabled: boolean;
+  mode: "dry_run" | "live";
+  runCount?: number;
+  updatedAt: string;
+}
+export interface AutomationWorkflowInput {
+  name: string;
+  description?: string | null;
+  triggerEvent: string;
+  conditions: AutomationCondition[];
+  actions: Record<string, unknown>[];
+  isEnabled?: boolean;
+  mode?: "dry_run" | "live";
+}
+export interface AutomationRun {
+  id: number;
+  workflowId: number;
+  workflow: string;
+  eventType: string;
+  companyId: number | null;
+  mode: string;
+  status: string;
+  createdAt: string;
+  completedAt: string | null;
+  steps: number;
+  pendingSteps: number;
+}
+export interface AutomationRunDetail {
+  id: number;
+  workflow: string;
+  mode: string;
+  status: string;
+  eventType: string;
+  eventPayload: Record<string, unknown>;
+  eventAt: string;
+  steps: {
+    stepIndex: number;
+    actionType: string;
+    description?: string;
+    status: string;
+    dueAt: string;
+    error: string | null;
+    result: unknown;
+  }[];
+}
+export interface AutomationTest {
+  matched: boolean;
+  conditions: unknown;
+  steps: unknown;
+}
+export const getAutomationStatus = (signal?: AbortSignal) =>
+  get<AutomationStatus>("/api/v1/automation/status", signal);
+export const getAutomationCatalog = (signal?: AbortSignal) =>
+  get<AutomationCatalog>("/api/v1/automation/catalog", signal);
+export const setAutomationCapture = (captureEvents: boolean) =>
+  request<{ captureEvents: boolean }>("PUT", "/api/v1/automation/settings", { captureEvents });
+export const listAutomationWorkflows = (signal?: AbortSignal) =>
+  get<{ items: AutomationWorkflow[] }>("/api/v1/automation/workflows", signal);
+export const createAutomationWorkflow = (body: AutomationWorkflowInput) =>
+  request<AutomationWorkflow>("POST", "/api/v1/automation/workflows", body);
+export const updateAutomationWorkflow = (id: number, body: Partial<AutomationWorkflowInput>) =>
+  request<AutomationWorkflow>("PATCH", `/api/v1/automation/workflows/${id}`, body);
+export const testAutomationWorkflow = (id: number, payload: Record<string, unknown>) =>
+  request<AutomationTest>("POST", `/api/v1/automation/workflows/${id}/test`, { payload });
+export const tickAutomation = () =>
+  request<{ planned: Record<string, number>; executed: Record<string, number> }>(
+    "POST",
+    "/api/v1/automation/tick",
+    {},
+  );
+export const listAutomationRuns = (signal?: AbortSignal) =>
+  get<ListResponse<AutomationRun>>("/api/v1/automation/runs?limit=50", signal);
+export const getAutomationRun = (id: number, signal?: AbortSignal) =>
+  get<AutomationRunDetail>(`/api/v1/automation/runs/${id}`, signal);
+
+// --- CRM engagement (prototype) ---
+export interface LifecycleStage {
+  id: number;
+  name: string;
+  sortOrder: number;
+  isCustomer: boolean;
+}
+export interface TimelineItem {
+  recordSource: string;
+  id: number;
+  contactId: number | null;
+  opportunityId: number | null;
+  kind: string;
+  direction: string | null;
+  subject: string;
+  body: string | null;
+  occurredAt: string;
+  dueDate: string | null;
+  completedAt: string | null;
+  assigned: string | null;
+  origin: string | null;
+}
+export interface ActivityInput {
+  kind: "note" | "call" | "email" | "meeting" | "task";
+  direction?: "inbound" | "outbound" | null;
+  subject: string;
+  body?: string | null;
+  dueDate?: string | null;
+}
+export interface SegmentFilter {
+  field: string;
+  op: string;
+  value?: string | number | boolean;
+}
+export interface Segment {
+  id: number;
+  name: string;
+  description: string | null;
+  entity: "company" | "contact";
+  kind: "dynamic" | "static";
+  filter: SegmentFilter[];
+  savedMembers: number;
+}
+export interface SegmentInput {
+  name: string;
+  description?: string | null;
+  entity: "company" | "contact";
+  kind?: "dynamic" | "static";
+  filter: SegmentFilter[];
+}
+export const listLifecycleStages = (signal?: AbortSignal) =>
+  get<{ items: LifecycleStage[] }>("/api/v1/crm/lifecycle-stages", signal);
+export const setCompanyLifecycle = (
+  id: number,
+  body: { lifecycleStageId: number | null; leadScore?: number },
+) =>
+  request<{ lifecycleStageId: number | null; lifecycleStage: string | null; leadScore: number }>(
+    "PUT",
+    `/api/v1/crm/companies/${id}/lifecycle`,
+    body,
+  );
+export const getCompanyTimeline = (id: number, signal?: AbortSignal) =>
+  get<{ items: TimelineItem[] }>(`/api/v1/crm/companies/${id}/timeline`, signal);
+export const addCompanyActivity = (id: number, body: ActivityInput) =>
+  request<unknown>("POST", `/api/v1/crm/companies/${id}/activities`, body);
+export const completeCompanyActivity = (id: number) =>
+  request<unknown>("POST", `/api/v1/crm/activities/${id}/complete`, {});
+export const listSegments = (signal?: AbortSignal) =>
+  get<{ items: Segment[] }>("/api/v1/crm/segments", signal);
+export const createSegment = (body: SegmentInput) =>
+  request<{ id: number }>("POST", "/api/v1/crm/segments", body);
+export const getSegmentMembers = (id: number, signal?: AbortSignal) =>
+  get<{ entity: string; total: number; items: { id: number; label: string | null }[] }>(
+    `/api/v1/crm/segments/${id}/members`,
+    signal,
+  );
+export const getCompanyLifecycle = (id: number, signal?: AbortSignal) =>
+  get<{ lifecycleStageId: number | null; lifecycleStage: string | null; leadScore: number }>(
+    `/api/v1/crm/companies/${id}/lifecycle`,
+    signal,
+  );
+
+// --- Sequences (prototype) ---
+export interface SequenceSummary {
+  id: number;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  steps: number;
+  active: number;
+  completed: number;
+}
+export interface SequenceStepInput {
+  kind: "task" | "call" | "email_draft";
+  delayDays: number;
+  subject: string;
+  body?: string | null;
+}
+export interface SequenceDetail {
+  id: number;
+  name: string;
+  description: string | null;
+  steps: (SequenceStepInput & { stepIndex: number })[];
+  enrollments: {
+    id: number;
+    contactId: number;
+    contact: string | null;
+    status: string;
+    nextStepIndex: number;
+    nextDueAt: string | null;
+    stopReason: string | null;
+  }[];
+}
+export const listSequences = (signal?: AbortSignal) =>
+  get<{ items: SequenceSummary[] }>("/api/v1/crm/sequences", signal);
+export const getSequence = (id: number, signal?: AbortSignal) =>
+  get<SequenceDetail>(`/api/v1/crm/sequences/${id}`, signal);
+export const createSequence = (body: {
+  name: string;
+  description?: string | null;
+  steps: SequenceStepInput[];
+}) => request<{ id: number }>("POST", "/api/v1/crm/sequences", body);
+export const enrollInSequence = (id: number, contactId: number) =>
+  request<{ id: number }>("POST", `/api/v1/crm/sequences/${id}/enroll`, { contactId });
+export const stopEnrollment = (id: number, reason?: string) =>
+  request<{ stopped: boolean }>("POST", `/api/v1/crm/enrollments/${id}/stop`, { reason });

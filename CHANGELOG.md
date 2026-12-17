@@ -6,6 +6,9 @@ the first production release.
 ## [Unreleased]
 
 ### Added
+- Contact sequences (migration 0030): ordered steps with waits, enrol by hand; email steps only make drafts.
+  Automation, Segments and Sequences screens, a Relationship panel on the company page, and an optional
+  scheduled worker (`AUTOMATION_WORKER_ENABLED`, off by default, never in the shadow).
 - Automation engine and CRM engagement prototype (migration 0029, ADR 0013, docs/13): lifecycle stages and
   lead score on companies and contacts, a unified CRM timeline and activities, segments, and an event-driven
   workflow engine. Off by default: event capture is disabled, workflows start disabled in dry-run, and email and

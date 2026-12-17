@@ -65,6 +65,12 @@ const envSchema = z.object({
   QBWC_PASSWORD: z.string().min(16).optional(),
   /** The address the Web Connector calls (written into the .qwc file). Plain http only works for localhost. */
   QBWC_APP_URL: z.string().url().optional(),
+  /** Runs the automation engine on a timer. Off by default; never in the read-only shadow. */
+  AUTOMATION_WORKER_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  AUTOMATION_INTERVAL_SECONDS: z.coerce.number().int().min(15).max(3600).default(60),
 });
 
 export type Config = z.infer<typeof envSchema>;
@@ -101,6 +107,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       throw new Error("The shadow environment never reads mail (it is a read-only copy)");
     if (config.APP_ENV === "production" && !config.INTEGRATIONS_ENABLED)
       throw new Error("In production, MAIL_POLL_ENABLED also needs INTEGRATIONS_ENABLED=true");
+  }
+  if (config.AUTOMATION_WORKER_ENABLED) {
+    if (config.DB_WRITE_MODE !== "read_write")
+      throw new Error("AUTOMATION_WORKER_ENABLED needs DB_WRITE_MODE=read_write (it records runs)");
+    if (config.APP_ENV === "shadow")
+      throw new Error("The shadow environment never runs automation (it is a read-only copy)");
   }
   if (config.QBWC_ENABLED) {
     if (config.APP_ENV === "production" || config.APP_ENV === "shadow")

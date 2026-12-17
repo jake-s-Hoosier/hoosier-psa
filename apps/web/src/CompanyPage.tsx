@@ -9,6 +9,7 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { CompanyAgreements } from "./AgreementsPage";
+import { CrmEngagementPanel } from "./CrmEngagementPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { Pill } from "./Pill";
 import { SortTable } from "./SortTable";
@@ -334,6 +335,13 @@ export function CompanyPage({
           initial={{ companyId: company.id, companyName: company.name, ...ticketDialog }}
           onClose={() => setTicketDialog(null)}
           onCreated={(t) => navigate(`/tickets/${t.id}`)}
+        />
+      )}
+      {can("crm.company.read") && (
+        <CrmEngagementPanel
+          companyId={company.id}
+          canWrite={can("crm.company.write")}
+          contacts={contacts}
         />
       )}
       {can("system.audit.read") && (
