@@ -1750,3 +1750,474 @@ a.tile:hover {
   background: var(--color-notice-bg);
   color: var(--color-notice-text);
 }
+
+/* More looks: Super Mario, Las Vegas Raiders (colours only), F1, classic DOS, Mac II, Synthwave, Wild West. */
+:root[data-look="raiders"],
+:root[data-look="f1"],
+:root[data-look="dos"],
+:root[data-look="synthwave"] {
+  --color-danger: #ff8a80;
+  --color-notice-bg: #2b2210;
+  --color-notice-border: #6b5421;
+  --color-notice-text: #f0c36b;
+  --color-note-internal: #3a3416;
+  --tone-ok-bg: #173a24;
+  --tone-ok-fg: #8fe3a8;
+  --tone-warn-bg: #3d3112;
+  --tone-warn-fg: #f3cd72;
+  --tone-bad-bg: #4a1c19;
+  --tone-bad-fg: #ffaaa3;
+  --tone-info-bg: #1b2f55;
+  --tone-info-fg: #a9c3f5;
+  --tone-neutral-bg: #272c35;
+  --tone-neutral-fg: #b5bdca;
+  color-scheme: dark;
+}
+:root[data-look="mario"],
+:root[data-look="macii"],
+:root[data-look="wildwest"] {
+  --color-danger: #b42318;
+  --color-notice-bg: #fff4e5;
+  --color-notice-border: #f5c37a;
+  --color-notice-text: #8a5a00;
+  --color-note-internal: #fef9c3;
+  --tone-ok-bg: #dcf3e1;
+  --tone-ok-fg: #14602e;
+  --tone-warn-bg: #fff1cc;
+  --tone-warn-fg: #7a4f00;
+  --tone-bad-bg: #fbe0de;
+  --tone-bad-fg: #9b1c14;
+  --tone-info-bg: #dde8fb;
+  --tone-info-fg: #1d3f8f;
+  --tone-neutral-bg: #eceef2;
+  --tone-neutral-fg: #4a5360;
+  color-scheme: light;
+}
+
+/* Super Mario: sky blue, brick menu, bold rounded type, a grass strip along the bottom. */
+:root[data-look="mario"] {
+  --font-sans: "Trebuchet MS", "Verdana", "Segoe UI", sans-serif;
+  --color-bg: #5c94fc;
+  --color-surface: #ffffff;
+  --color-border: #1a1a1a;
+  --color-text: #1a1a1a;
+  --color-text-muted: #4a4a4a;
+  --color-accent: #e52521;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #ffe1df;
+  --color-link: #0b3fa8;
+  --color-nav-bg: #b8400c;
+  --color-nav-text: #ffe9c8;
+  --color-nav-active: #ffffff;
+  --color-band: #f1f6ff;
+  --color-hover: #fff3b0;
+  --color-head: #ffd84a;
+  --radius: 8px;
+  --shadow-sm: 3px 3px 0 #1a1a1a;
+}
+:root[data-look="mario"] body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background: #00a800;
+  border-top: 4px solid #5c2e00;
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="mario"] h1,
+:root[data-look="mario"] h2,
+:root[data-look="mario"] h3 {
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+:root[data-look="mario"] h1 {
+  color: #ffffff;
+  text-shadow: 3px 3px 0 #1a1a1a;
+}
+:root[data-look="mario"] .card,
+:root[data-look="mario"] .dialog {
+  border: 3px solid #1a1a1a;
+}
+:root[data-look="mario"] .nav button[aria-current="page"] {
+  background: #fcd800;
+  color: #1a1a1a;
+  box-shadow: none;
+}
+:root[data-look="mario"] .nav button[aria-current="page"] .icon {
+  color: #1a1a1a;
+}
+:root[data-look="mario"] .btn.primary {
+  border: 2px solid #1a1a1a;
+  box-shadow: 2px 2px 0 #1a1a1a;
+}
+
+/* Las Vegas Raiders: silver and black, condensed capitals, a silver stripe on top. No team marks used. */
+:root[data-look="raiders"] {
+  --font-sans: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+  --color-bg: #000000;
+  --color-surface: #111214;
+  --color-border: #3b3f42;
+  --color-text: #e9ebec;
+  --color-text-muted: #a5acaf;
+  --color-accent: #a5acaf;
+  --color-accent-contrast: #000000;
+  --color-accent-soft: #23262a;
+  --color-link: #c9cfd2;
+  --color-nav-bg: #000000;
+  --color-nav-text: #a5acaf;
+  --color-nav-active: #ffffff;
+  --color-band: #0b0c0d;
+  --color-hover: #1c1e20;
+  --color-head: #1a1c1e;
+  --radius: 2px;
+  --shadow-sm: 0 0 0 1px #3b3f42;
+}
+:root[data-look="raiders"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6px;
+  background: #a5acaf;
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="raiders"] h1,
+:root[data-look="raiders"] h2,
+:root[data-look="raiders"] h3,
+:root[data-look="raiders"] .nav-label {
+  text-transform: uppercase;
+  font-style: italic;
+  letter-spacing: 1.5px;
+  font-weight: 800;
+}
+:root[data-look="raiders"] .nav button[aria-current="page"] {
+  background: #a5acaf;
+  color: #000;
+  box-shadow: none;
+}
+:root[data-look="raiders"] .nav button[aria-current="page"] .icon {
+  color: #000;
+}
+:root[data-look="raiders"] .btn.primary {
+  background: #a5acaf;
+  border-color: #fff;
+  color: #000;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+/* F1: carbon black with race red, a chequered strip, slanted capitals. */
+:root[data-look="f1"] {
+  --font-sans: "Titillium Web", "Bahnschrift", "Segoe UI", sans-serif;
+  --color-bg: #15151e;
+  --color-surface: #1f1f2b;
+  --color-border: #38384a;
+  --color-text: #ffffff;
+  --color-text-muted: #a0a0b4;
+  --color-accent: #e10600;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #3a1214;
+  --color-link: #ff5a52;
+  --color-nav-bg: #0b0b12;
+  --color-nav-text: #b4b4c6;
+  --color-nav-active: #ffffff;
+  --color-band: #1a1a25;
+  --color-hover: #2a2a3a;
+  --color-head: #26263a;
+  --radius: 4px;
+  --shadow-sm: 0 1px 0 #38384a;
+}
+:root[data-look="f1"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: conic-gradient(#fff 25%, #000 0 50%, #fff 0 75%, #000 0) 0 0 / 16px 16px;
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="f1"] h1,
+:root[data-look="f1"] h2,
+:root[data-look="f1"] h3 {
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+:root[data-look="f1"] .nav button[aria-current="page"] {
+  background: #e10600;
+  box-shadow: none;
+}
+:root[data-look="f1"] .nav button[aria-current="page"] .icon {
+  color: #fff;
+}
+:root[data-look="f1"] .btn.primary {
+  background: #e10600;
+  border-color: #e10600;
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 700;
+}
+
+/* Classic DOS: EGA blue, grey text, cyan borders, grey menu bar, hard block shadows. */
+:root[data-look="dos"] {
+  --font-sans: "Perfect DOS VGA 437", "Lucida Console", "Courier New", monospace;
+  --font-mono: "Perfect DOS VGA 437", "Lucida Console", "Courier New", monospace;
+  --color-bg: #0000aa;
+  --color-surface: #0000aa;
+  --color-border: #55ffff;
+  --color-text: #d0d0d0;
+  --color-text-muted: #55ffff;
+  --color-accent: #00aaaa;
+  --color-accent-contrast: #000000;
+  --color-accent-soft: #0000cc;
+  --color-link: #ffff55;
+  --color-danger: #ff5555;
+  --color-nav-bg: #aaaaaa;
+  --color-nav-text: #000000;
+  --color-nav-active: #ffffff;
+  --color-band: #0000b8;
+  --color-hover: #0000dd;
+  --color-head: #00007a;
+  --color-notice-bg: #aaaa00;
+  --color-notice-border: #ffff55;
+  --color-notice-text: #000000;
+  --color-note-internal: #0000dd;
+  --tone-ok-bg: #00aa00;
+  --tone-ok-fg: #ffffff;
+  --tone-warn-bg: #aa5500;
+  --tone-warn-fg: #ffff55;
+  --tone-bad-bg: #aa0000;
+  --tone-bad-fg: #ffffff;
+  --tone-info-bg: #00aaaa;
+  --tone-info-fg: #000000;
+  --tone-neutral-bg: #555555;
+  --tone-neutral-fg: #ffffff;
+  --radius: 0;
+  --shadow-sm: none;
+}
+:root[data-look="dos"] .nav button,
+:root[data-look="dos"] .btn,
+:root[data-look="dos"] .input,
+:root[data-look="dos"] .card,
+:root[data-look="dos"] .dialog {
+  border-radius: 0;
+}
+:root[data-look="dos"] .card,
+:root[data-look="dos"] .dialog {
+  border: 3px double #55ffff;
+}
+:root[data-look="dos"] .dialog {
+  box-shadow: 8px 8px 0 #000;
+}
+:root[data-look="dos"] .nav {
+  border-right: 2px solid #000;
+}
+:root[data-look="dos"] .nav button[aria-current="page"] {
+  background: #000000;
+  color: #d0d0d0;
+  box-shadow: none;
+}
+:root[data-look="dos"] .nav button[aria-current="page"] .icon {
+  color: #ffff55;
+}
+:root[data-look="dos"] .nav button:hover {
+  background: #00aaaa;
+  color: #000;
+}
+:root[data-look="dos"] h1,
+:root[data-look="dos"] h2,
+:root[data-look="dos"] h3 {
+  text-transform: uppercase;
+  color: #ffffff;
+  font-weight: 700;
+}
+:root[data-look="dos"] h1::before {
+  content: "C:\\> ";
+  color: #55ffff;
+}
+:root[data-look="dos"] .btn.primary {
+  background: #aaaaaa;
+  color: #000;
+  border-color: #fff;
+}
+
+/* Mac II: black and white, Chicago-style type, hard 1-pixel-look borders, a striped title strip, grey menu. */
+:root[data-look="macii"] {
+  --font-sans: "Chicago", "Geneva", "Charcoal", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-border: #000000;
+  --color-text: #000000;
+  --color-text-muted: #555555;
+  --color-accent: #000000;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #e6e6e6;
+  --color-link: #000000;
+  --color-nav-bg: #dddddd;
+  --color-nav-text: #000000;
+  --color-nav-active: #ffffff;
+  --color-band: #f2f2f2;
+  --color-hover: #d9d9d9;
+  --color-head: #eeeeee;
+  --radius: 0;
+  --shadow-sm: 2px 2px 0 #000;
+}
+:root[data-look="macii"] body {
+  background: #cfcfcf repeating-conic-gradient(#bdbdbd 0 25%, #d9d9d9 0 50%) 0 0 / 4px 4px;
+}
+:root[data-look="macii"] .main {
+  background: #ffffff;
+  border-left: 2px solid #000;
+}
+:root[data-look="macii"] .nav {
+  border-right: 2px solid #000;
+}
+:root[data-look="macii"] .nav button,
+:root[data-look="macii"] .btn,
+:root[data-look="macii"] .input,
+:root[data-look="macii"] .card,
+:root[data-look="macii"] .dialog {
+  border-radius: 0;
+}
+:root[data-look="macii"] .card,
+:root[data-look="macii"] .dialog {
+  border: 2px solid #000;
+  box-shadow: 3px 3px 0 #000;
+}
+:root[data-look="macii"] .btn {
+  border: 2px solid #000;
+  border-radius: 6px;
+}
+:root[data-look="macii"] .nav button[aria-current="page"] {
+  background: #000;
+  color: #fff;
+  box-shadow: none;
+}
+:root[data-look="macii"] .nav button[aria-current="page"] .icon {
+  color: #fff;
+}
+:root[data-look="macii"] h1,
+:root[data-look="macii"] h2 {
+  border-bottom: 2px solid #000;
+  padding-bottom: 2px;
+}
+
+/* Synthwave: night purple, hot pink and cyan neon, glowing headings. */
+:root[data-look="synthwave"] {
+  --font-sans: "Orbitron", "Eurostile", "Bahnschrift", "Segoe UI", sans-serif;
+  --color-bg: #1a0b2e;
+  --color-surface: #241046;
+  --color-border: #5a2a8f;
+  --color-text: #f5e9ff;
+  --color-text-muted: #b79ad9;
+  --color-accent: #ff2e97;
+  --color-accent-contrast: #1a0b2e;
+  --color-accent-soft: #3a1050;
+  --color-link: #00e5ff;
+  --color-nav-bg: #0f0620;
+  --color-nav-text: #d6b6ff;
+  --color-nav-active: #ffffff;
+  --color-band: #1f0e3a;
+  --color-hover: #331760;
+  --color-head: #2c1357;
+  --radius: 6px;
+  --shadow-sm: 0 0 10px rgb(255 46 151 / 25%);
+}
+:root[data-look="synthwave"] body {
+  background: linear-gradient(#1a0b2e, #2b0f54) fixed;
+}
+:root[data-look="synthwave"] h1,
+:root[data-look="synthwave"] h2,
+:root[data-look="synthwave"] h3 {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  text-shadow: 0 0 8px #ff2e97, 0 0 18px #7a1fff;
+}
+:root[data-look="synthwave"] .card {
+  box-shadow: 0 0 12px rgb(255 46 151 / 25%);
+}
+:root[data-look="synthwave"] .nav button[aria-current="page"] {
+  background: linear-gradient(90deg, #ff2e97, #7a1fff);
+  box-shadow: 0 0 12px rgb(255 46 151 / 60%);
+}
+:root[data-look="synthwave"] .nav button[aria-current="page"] .icon {
+  color: #fff;
+}
+:root[data-look="synthwave"] .btn.primary {
+  background: linear-gradient(90deg, #ff2e97, #7a1fff);
+  border-color: #ff2e97;
+  color: #fff;
+}
+
+/* Wild West: parchment, saddle brown, rust red, slab capitals, a wanted-poster feel. */
+:root[data-look="wildwest"] {
+  --font-sans: "Rockwell", "Roboto Slab", "Georgia", serif;
+  --color-bg: #ead9b0;
+  --color-surface: #f4e7c5;
+  --color-border: #8b5a2b;
+  --color-text: #3a2410;
+  --color-text-muted: #7a5a3a;
+  --color-accent: #a83a1a;
+  --color-accent-contrast: #fff6dc;
+  --color-accent-soft: #f0d0b8;
+  --color-link: #8b2e0f;
+  --color-nav-bg: #3a2410;
+  --color-nav-text: #e8d3a6;
+  --color-nav-active: #fff6dc;
+  --color-band: #efdfb8;
+  --color-hover: #e3cf9f;
+  --color-head: #e6d3a2;
+  --radius: 4px;
+  --shadow-sm: 1px 1px 0 #8b5a2b;
+}
+:root[data-look="wildwest"] h1,
+:root[data-look="wildwest"] h2,
+:root[data-look="wildwest"] h3 {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 #c9a96a;
+}
+:root[data-look="wildwest"] .card,
+:root[data-look="wildwest"] .dialog {
+  border: 2px solid #8b5a2b;
+  box-shadow: inset 0 0 0 3px #f4e7c5, inset 0 0 0 4px #c9a96a;
+}
+:root[data-look="wildwest"] .nav button[aria-current="page"] {
+  background: #a83a1a;
+  box-shadow: none;
+}
+:root[data-look="wildwest"] .nav button[aria-current="page"] .icon {
+  color: #fff6dc;
+}
+:root[data-look="wildwest"] .btn.primary {
+  background: #a83a1a;
+  border-color: #6e2410;
+}
+
+/* Every look keeps the environment banner readable and meaningful. */
+:root[data-look] .env-banner {
+  background: var(--color-notice-bg);
+  color: var(--color-notice-text);
+  border-bottom-color: var(--color-notice-border);
+}
+:root[data-look] .env-banner.env-shadow {
+  background: var(--tone-info-bg);
+  color: var(--tone-info-fg);
+}
+:root[data-look] .env-banner.env-production {
+  background: var(--tone-bad-bg);
+  color: var(--tone-bad-fg);
+}
+.look-picker {
+  max-height: 80vh;
+  overflow-y: auto;
+}

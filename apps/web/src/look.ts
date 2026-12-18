@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { MORE_LOOKS } from "./look-more";
 
 /**
  * "Looks": optional fun skins, chosen by each person for themselves. A look changes the colours, fonts and shapes
@@ -6,7 +7,19 @@ import { useSyncExternalStore } from "react";
  * The choice is saved to the signed-in person's account (key ui.look, see LookPicker) and in this browser so the
  * page paints in the right look before anything loads.
  */
-export type LookId = "standard" | "c64" | "jazz" | "metal" | "hipster";
+export type LookId =
+  | "standard"
+  | "c64"
+  | "jazz"
+  | "metal"
+  | "hipster"
+  | "mario"
+  | "raiders"
+  | "f1"
+  | "dos"
+  | "macii"
+  | "synthwave"
+  | "wildwest";
 
 export interface Look {
   id: LookId;
@@ -173,6 +186,7 @@ export const LOOKS: Look[] = [
       look: "🎨",
     }),
   },
+  ...MORE_LOOKS,
 ];
 
 export const LOOK_VIEW_KEY = "ui.look";
