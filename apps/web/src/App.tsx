@@ -71,6 +71,45 @@ const NAV = [
 
 type PageId = (typeof NAV)[number]["id"];
 
+/**
+ * The side menu is a short list of groups; a group opens a slide-out with its tools. Administration holds what is
+ * set up once by an administrator. A tool not listed here still shows, under "More", so nothing can go missing.
+ */
+const GROUPS: { id: string; label: string; icon: string; items: PageId[] }[] = [
+  { id: "home", label: "Home", icon: "home", items: ["home"] },
+  {
+    id: "crm",
+    label: "CRM & Sales",
+    icon: "companies",
+    items: ["companies", "segments", "sequences", "campaigns", "forms", "opportunities"],
+  },
+  {
+    id: "service",
+    label: "Service & Field",
+    icon: "tickets",
+    items: ["tickets", "dispatch", "myday", "time"],
+  },
+  {
+    id: "projects",
+    label: "Projects & Purchasing",
+    icon: "projects",
+    items: ["projects", "purchasing", "catalog"],
+  },
+  {
+    id: "finance",
+    label: "Billing & Finance",
+    icon: "billing",
+    items: ["agreements", "billing", "autopay", "quickbooks"],
+  },
+  { id: "reports", label: "Reports", icon: "reports", items: ["reports"] },
+  {
+    id: "admin",
+    label: "Administration",
+    icon: "admin",
+    items: ["automation", "mail", "admin"],
+  },
+];
+
 const ENV_LABEL: Record<SystemStatus["environment"], string> = {
   development: "DEVELOPMENT: local test data",
   test: "TEST: automated test data",
@@ -176,6 +215,7 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
   const look = useLook();
   const [pickingLook, setPickingLook] = useState(false);
   useSavedLook();
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   // In local dev mode there is no sign-in, so the UI cannot know; it shows everything and the API decides.
   const held = me ? new Set(me.permissions) : null;
   const can = (key: string) => held === null || held.has(key);
@@ -184,6 +224,36 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
   const route = useRoute();
   const known = NAV.find((n) => n.id === route.page && n.ready && visible(n));
   const page: PageId | undefined = known?.id ?? firstReady?.id;
+  const menu = (() => {
+    const placed = new Set<string>();
+    const out = GROUPS.map((g) => {
+      const items = g.items.flatMap((id) => {
+        const n = NAV.find((x) => x.id === id);
+        return n?.ready && visible(n) ? [n] : [];
+      });
+      for (const i of items) placed.add(i.id);
+      return { ...g, items };
+    }).filter((g) => g.items.length > 0);
+    const rest = NAV.filter((n) => n.ready && visible(n) && !placed.has(n.id));
+    if (rest.length > 0) out.push({ id: "more", label: "More", icon: "admin", items: [...rest] });
+    return out;
+  })();
+  const openMenu = menu.find((g) => g.id === openGroup && g.items.length > 1) ?? null;
+  useEffect(() => {
+    if (!openGroup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenGroup(null);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(".nav, .flyout")) setOpenGroup(null);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [openGroup]);
   const [lookups, setLookups] = useState<Lookups | null>(null);
   useEffect(() => {
     getLookups()
@@ -219,22 +289,42 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
           collapsed={navCollapsed}
         />
         <div className="nav-items">
-          {NAV.filter(visible).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              disabled={!item.ready}
-              aria-current={page === item.id ? "page" : undefined}
-              aria-label={item.label}
-              title={
-                item.ready ? (navCollapsed ? item.label : undefined) : "Coming in a later milestone"
-              }
-              onClick={() => navigate(`/${item.id}`)}
-            >
-              <Icon name={item.id} />
-              <span className="nav-label">{item.label}</span>
-            </button>
-          ))}
+          {menu.map((g) => {
+            const only = g.items.length === 1 ? g.items[0] : undefined;
+            return only ? (
+              <button
+                key={g.id}
+                type="button"
+                aria-current={page === only.id ? "page" : undefined}
+                aria-label={only.label}
+                title={navCollapsed ? only.label : undefined}
+                onClick={() => {
+                  setOpenGroup(null);
+                  navigate(`/${only.id}`);
+                }}
+              >
+                <Icon name={only.id} />
+                <span className="nav-label">{only.label}</span>
+              </button>
+            ) : (
+              <button
+                key={g.id}
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={openGroup === g.id}
+                aria-current={g.items.some((i) => i.id === page) ? "true" : undefined}
+                aria-label={g.label}
+                title={navCollapsed ? g.label : undefined}
+                onClick={() => setOpenGroup((cur) => (cur === g.id ? null : g.id))}
+              >
+                <Icon name={g.icon} />
+                <span className="nav-label">{g.label}</span>
+                <span className="nav-chevron nav-label" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            );
+          })}
         </div>
         <div className="nav-user">
           {me && (
@@ -283,6 +373,25 @@ function Shell({ me, onSignOut }: { me: AuthView | null; onSignOut: () => void }
           </button>
         </div>
       </nav>
+      {openMenu && (
+        <nav className="flyout" aria-label={openMenu.label}>
+          <div className="flyout-title">{openMenu.label}</div>
+          {openMenu.items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={page === item.id ? "page" : undefined}
+              onClick={() => {
+                setOpenGroup(null);
+                navigate(`/${item.id}`);
+              }}
+            >
+              <Icon name={item.id} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       {pickingLook && <LookPicker onClose={() => setPickingLook(false)} />}
       <div className="content">
         <EnvironmentBanner />

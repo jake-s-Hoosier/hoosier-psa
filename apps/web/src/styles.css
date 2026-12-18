@@ -2221,3 +2221,90 @@ a.tile:hover {
   max-height: 80vh;
   overflow-y: auto;
 }
+
+/* Side menu groups: a group button opens a slide-out with its tools (see GROUPS in App.tsx). */
+.shell {
+  position: relative;
+}
+.nav-chevron {
+  margin-left: auto;
+  opacity: 0.6;
+  font-size: 16px;
+  line-height: 1;
+}
+.nav button[aria-expanded="true"],
+.nav button[aria-current="true"] {
+  background: color-mix(in srgb, var(--color-nav-active) 12%, transparent);
+  color: var(--color-nav-active);
+}
+.nav button[aria-current="true"] .icon {
+  opacity: 1;
+}
+.flyout {
+  position: absolute;
+  left: var(--nav-width);
+  top: 0;
+  bottom: 0;
+  width: 250px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-4) var(--space-3);
+  background: var(--color-nav-bg);
+  color: var(--color-nav-text);
+  border-left: 1px solid color-mix(in srgb, var(--color-nav-active) 14%, transparent);
+  box-shadow: 10px 0 28px rgb(0 0 0 / 35%);
+  animation: flyout-in 0.16s ease-out;
+}
+.flyout-title {
+  margin: 6px var(--space-3) var(--space-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.flyout button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px var(--space-3);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.flyout button:hover {
+  background: color-mix(in srgb, var(--color-nav-active) 10%, transparent);
+  color: var(--color-nav-active);
+}
+.flyout button[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-nav-active) 16%, transparent);
+  color: var(--color-nav-active);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+.flyout button:focus-visible {
+  outline: 2px solid var(--color-nav-active);
+  outline-offset: 1px;
+}
+@keyframes flyout-in {
+  from {
+    transform: translateX(-14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flyout {
+    animation: none;
+  }
+}
