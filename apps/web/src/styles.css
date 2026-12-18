@@ -2308,3 +2308,7 @@ a.tile:hover {
     animation: none;
   }
 }
+
+/* company active toggle */
+.active-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; cursor: pointer; }
+.company-card:has(.active-toggle input:not(:checked)) .company-avatar { opacity: 0.5; filter: grayscale(1); }

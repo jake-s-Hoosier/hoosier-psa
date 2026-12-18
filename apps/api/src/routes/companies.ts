@@ -20,13 +20,14 @@ interface CompanyRow {
   website: string | null;
   is_lead: boolean;
   is_vendor: boolean;
+  is_active: boolean;
   created_at: Date;
   updated_at: Date;
 }
 
 const SELECT_COMPANY = `
   SELECT c.id, c.identifier, c.name, s.name AS status, t.name AS territory,
-         c.phone, c.website, c.is_lead, c.is_vendor, c.created_at, c.updated_at
+         c.phone, c.website, c.is_lead, c.is_vendor, c.is_active, c.created_at, c.updated_at
     FROM crm.company c
     JOIN crm.company_status s ON s.id = c.status_id
     LEFT JOIN crm.territory t ON t.id = c.territory_id`;
@@ -39,6 +40,7 @@ export const COMPANY_SORT = {
   territory: "t.name",
   phone: "c.phone",
   website: "c.website",
+  isActive: "c.is_active",
   createdAt: "c.created_at",
   updatedAt: "c.updated_at",
 };
@@ -54,6 +56,7 @@ function toCompany(r: CompanyRow): Company {
     website: r.website,
     isLead: r.is_lead,
     isVendor: r.is_vendor,
+    isActive: r.is_active,
     createdAt: r.created_at.toISOString(),
     updatedAt: r.updated_at.toISOString(),
   };
@@ -72,6 +75,8 @@ export const companyRoutes: FastifyPluginAsync = async (app) => {
       params.push(q.statusId);
       where.push(`c.status_id = $${params.length}`);
     }
+    if (q.active === "active") where.push("c.is_active");
+    if (q.active === "inactive") where.push("NOT c.is_active");
     const whereSql = `WHERE ${where.join(" AND ")}`;
 
     const total = await app.pool.query<{ n: string }>(

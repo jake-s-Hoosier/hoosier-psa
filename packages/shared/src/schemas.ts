@@ -22,6 +22,7 @@ export const companySchema = z.object({
   website: z.string().nullable(),
   isLead: z.boolean(),
   isVendor: z.boolean(),
+  isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -30,6 +31,8 @@ export type Company = z.infer<typeof companySchema>;
 export const companyListQuerySchema = paginationSchema.extend({
   q: z.string().trim().min(1).max(100).optional(),
   statusId: idSchema.optional(),
+  /** Active customers only, inactive only, or everyone (the default). */
+  active: z.enum(["active", "inactive", "all"]).optional(),
 });
 export type CompanyListQuery = z.infer<typeof companyListQuerySchema>;
 
@@ -65,10 +68,47 @@ export const companyUpdateSchema = z
     website: z.string().trim().max(255).nullable(),
     isLead: z.boolean(),
     isVendor: z.boolean(),
+    isActive: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Provide at least one field to change");
 export type CompanyUpdate = z.infer<typeof companyUpdateSchema>;
+
+// Platforms we sold a customer, with the manufacturer rep at the point of sale.
+export const companyPlatformInputSchema = z.object({
+  manufacturer: z.string().trim().min(1).max(100),
+  platform: optText(150),
+  soldOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-03-15")
+    .nullable()
+    .optional(),
+  siteId: idSchema.nullable().optional(),
+  repName: optText(150),
+  repEmail: z.string().trim().max(200).email().nullable().optional(),
+  repPhone: optText(50),
+  notes: optText(2000),
+});
+export type CompanyPlatformInput = z.infer<typeof companyPlatformInputSchema>;
+export const companyPlatformUpdateSchema = companyPlatformInputSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Provide at least one field to change");
+
+export const companyPlatformSchema = z.object({
+  id: z.number().int(),
+  companyId: z.number().int(),
+  manufacturer: z.string(),
+  platform: z.string().nullable(),
+  soldOn: z.string().nullable(),
+  siteId: z.number().int().nullable(),
+  siteName: z.string().nullable(),
+  repName: z.string().nullable(),
+  repEmail: z.string().nullable(),
+  repPhone: z.string().nullable(),
+  notes: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type CompanyPlatform = z.infer<typeof companyPlatformSchema>;
 
 export const siteInputSchema = z.object({
   name: z.string().trim().min(1).max(255),

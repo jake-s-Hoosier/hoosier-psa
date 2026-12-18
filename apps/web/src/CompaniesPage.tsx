@@ -28,6 +28,13 @@ const columns: Column<Company>[] = [
   },
   { key: "status", label: "Status", sortKey: "status", render: (c) => <Pill label={c.status} /> },
   {
+    key: "isActive",
+    label: "Active",
+    sortKey: "isActive",
+    defaultVisible: false,
+    render: (c) => (c.isActive ? "Yes" : "No"),
+  },
+  {
     key: "territory",
     label: "Territory",
     sortKey: "territory",
@@ -69,6 +76,7 @@ const columns: Column<Company>[] = [
 
 export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
   const [query, setQuery] = useState("");
+  const [active, setActive] = useState<"active" | "inactive" | "all">("active");
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [creating, setCreating] = useState(false);
   const view = useTableView("companies", columns);
@@ -79,7 +87,7 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
     setLoad({ state: "loading" });
     // Debounce typing so we do not query on every keystroke.
     const timer = setTimeout(() => {
-      listCompanies(query, controller.signal, { sort: sortKey, dir: sortDir })
+      listCompanies(query, controller.signal, { sort: sortKey, dir: sortDir }, active)
         .then((r) => setLoad({ state: "ready", items: r.items, total: r.total }))
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
@@ -90,7 +98,7 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, sortKey, sortDir]);
+  }, [query, sortKey, sortDir, active]);
 
   return (
     <>
@@ -113,6 +121,16 @@ export function CompaniesPage({ canWrite }: { canWrite: boolean }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <select
+            className="input"
+            aria-label="Show customers"
+            value={active}
+            onChange={(e) => setActive(e.target.value as "active" | "inactive" | "all")}
+          >
+            <option value="active">Active customers</option>
+            <option value="inactive">Inactive customers</option>
+            <option value="all">All customers</option>
+          </select>
           <ColumnPicker columns={columns} view={view} />
         </div>
         {load.state === "loading" && <div className="state">Loading…</div>}

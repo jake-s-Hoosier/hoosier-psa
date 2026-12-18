@@ -9,6 +9,7 @@ import type {
 } from "@hoosier/shared";
 import { useCallback, useEffect, useState } from "react";
 import { CompanyAgreements } from "./AgreementsPage";
+import { CompanyPlatforms } from "./CompanyPlatforms";
 import { CrmEngagementPanel } from "./CrmEngagementPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { Pill } from "./Pill";
@@ -49,6 +50,7 @@ export function CompanyPage({
   const [siteDialog, setSiteDialog] = useState<Site | "new" | null>(null);
   const [contactDialog, setContactDialog] = useState<Contact | "new" | null>(null);
   const [qbNote, setQbNote] = useState<string | null>(null);
+  const [activeBusy, setActiveBusy] = useState(false);
   const [ticketDialog, setTicketDialog] = useState<{ siteId?: number; contactId?: number } | null>(
     null,
   );
@@ -91,6 +93,7 @@ export function CompanyPage({
           <div className="company-title">
             <h2>{company.name}</h2>
             <Pill label={company.status} />
+            {!company.isActive && <span className="badge">Inactive</span>}
             {company.isLead && <span className="badge">Lead</span>}
             {company.isVendor && <span className="badge">Vendor</span>}
           </div>
@@ -125,6 +128,26 @@ export function CompanyPage({
           )}
         </div>
         <div className="company-actions">
+          {canWrite && (
+            <label
+              className="active-toggle"
+              title="Inactive customers are hidden from the default customer list"
+            >
+              <input
+                type="checkbox"
+                checked={company.isActive}
+                disabled={activeBusy}
+                onChange={(e) => {
+                  setActiveBusy(true);
+                  updateCompany(company.id, { isActive: e.target.checked })
+                    .then(refresh)
+                    .catch((err) => setQbNote(msg(err)))
+                    .finally(() => setActiveBusy(false));
+                }}
+              />
+              {company.isActive ? "Active" : "Inactive"}
+            </label>
+          )}
           {canWrite && (
             <button type="button" className="btn" onClick={() => setEditingCompany(true)}>
               Edit
@@ -276,6 +299,8 @@ export function CompanyPage({
           ))}
         </div>
       </div>
+
+      <CompanyPlatforms companyId={company.id} canWrite={canWrite} sites={sites} />
 
       {can("billing.agreement.read") && (
         <CompanyAgreements
@@ -592,6 +617,7 @@ function EditCompanyDialog(props: {
   );
   const [isLead, setIsLead] = useState(c.isLead);
   const [isVendor, setIsVendor] = useState(c.isVendor);
+  const [isActive, setIsActive] = useState(c.isActive);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     try {
@@ -603,6 +629,7 @@ function EditCompanyDialog(props: {
         website: website.trim() || null,
         isLead,
         isVendor,
+        isActive,
       });
       props.onSaved();
     } catch (e) {
@@ -675,6 +702,15 @@ function EditCompanyDialog(props: {
           onChange={(e) => setIsVendor(e.target.checked)}
         />
         <label htmlFor="co-vendor">Vendor</label>
+      </div>
+      <div className="check-row">
+        <input
+          id="co-active"
+          type="checkbox"
+          checked={isActive}
+          onChange={(e) => setIsActive(e.target.checked)}
+        />
+        <label htmlFor="co-active">Active customer</label>
       </div>
       <div className="field-row end">
         <button type="button" className="btn" onClick={props.onClose}>

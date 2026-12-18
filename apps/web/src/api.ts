@@ -15,6 +15,8 @@ import type {
   CompanyNote,
   CompanyNoteCreate,
   CompanyOverview,
+  CompanyPlatform,
+  CompanyPlatformInput,
   CompanyUpdate,
   Contact,
   ContactInput,
@@ -156,9 +158,11 @@ export function listCompanies(
   q: string,
   signal?: AbortSignal,
   sort?: SortParam,
+  active?: "active" | "inactive" | "all",
 ): Promise<ListResponse<Company>> {
   const params = new URLSearchParams({ limit: "100" });
   withSort(params, sort);
+  if (active && active !== "all") params.set("active", active);
   if (q.trim()) params.set("q", q.trim());
   return get(`/api/v1/companies?${params}`, signal);
 }
@@ -527,6 +531,19 @@ export const createCompany = (body: {
 }) => request<Company>("POST", "/api/v1/companies", body);
 export const updateCompany = (id: number, body: CompanyUpdate) =>
   request<Company>("PATCH", `/api/v1/companies/${id}`, body);
+
+export const listCompanyPlatforms = (companyId: number, signal?: AbortSignal) =>
+  get<{ items: CompanyPlatform[] }>(`/api/v1/companies/${companyId}/platforms`, signal);
+export const createCompanyPlatform = (companyId: number, body: CompanyPlatformInput) =>
+  request<CompanyPlatform>("POST", `/api/v1/companies/${companyId}/platforms`, body);
+export const updateCompanyPlatform = (
+  companyId: number,
+  platformId: number,
+  body: Partial<CompanyPlatformInput>,
+) =>
+  request<CompanyPlatform>("PATCH", `/api/v1/companies/${companyId}/platforms/${platformId}`, body);
+export const deleteCompanyPlatform = (companyId: number, platformId: number) =>
+  request<undefined>("DELETE", `/api/v1/companies/${companyId}/platforms/${platformId}`);
 
 export const createSite = (companyId: number, body: SiteInput) =>
   request<Site>("POST", `/api/v1/companies/${companyId}/sites`, body);

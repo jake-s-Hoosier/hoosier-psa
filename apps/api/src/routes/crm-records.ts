@@ -2,10 +2,13 @@ import { withActor } from "@hoosier/db";
 import {
   type CompanyNote,
   type CompanyOverview,
+  type CompanyPlatform,
   type Contact,
   type ContactChannelInput,
   type Site,
   companyNoteCreateSchema,
+  companyPlatformInputSchema,
+  companyPlatformUpdateSchema,
   companyUpdateSchema,
   contactInputSchema,
   contactUpdateSchema,
@@ -19,6 +22,21 @@ import { z } from "zod";
 import { HttpError } from "../errors.js";
 
 type Db = pg.Pool | pg.PoolClient;
+
+interface PlatformRow {
+  id: string;
+  company_id: string;
+  manufacturer: string;
+  platform: string | null;
+  sold_on: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  rep_name: string | null;
+  rep_email: string | null;
+  rep_phone: string | null;
+  notes: string | null;
+  created_at: Date;
+}
 
 interface SiteRow {
   id: string;
@@ -162,6 +180,7 @@ export const crmRecordRoutes: FastifyPluginAsync = async (app) => {
       website: "website",
       isLead: "is_lead",
       isVendor: "is_vendor",
+      isActive: "is_active",
     };
     const sets: string[] = [];
     const params: unknown[] = [];
@@ -181,7 +200,7 @@ export const crmRecordRoutes: FastifyPluginAsync = async (app) => {
     });
     const { rows } = await app.pool.query(
       `SELECT c.id, c.identifier, c.name, s.name AS status, t.name AS territory, c.phone, c.website,
-              c.is_lead, c.is_vendor, c.created_at, c.updated_at
+              c.is_lead, c.is_vendor, c.is_active, c.created_at, c.updated_at
          FROM crm.company c JOIN crm.company_status s ON s.id = c.status_id
          LEFT JOIN crm.territory t ON t.id = c.territory_id WHERE c.id = $1`,
       [id],
@@ -197,6 +216,7 @@ export const crmRecordRoutes: FastifyPluginAsync = async (app) => {
       website: r.website,
       isLead: r.is_lead,
       isVendor: r.is_vendor,
+      isActive: r.is_active,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
     };
@@ -207,7 +227,7 @@ export const crmRecordRoutes: FastifyPluginAsync = async (app) => {
     const { id } = companyId.parse(req.params);
     const co = await app.pool.query(
       `SELECT c.id, c.identifier, c.name, s.name AS status, t.name AS territory, c.phone, c.website,
-              c.is_lead, c.is_vendor, c.created_at, c.updated_at
+              c.is_lead, c.is_vendor, c.is_active, c.created_at, c.updated_at
          FROM crm.company c JOIN crm.company_status s ON s.id = c.status_id
          LEFT JOIN crm.territory t ON t.id = c.territory_id
         WHERE c.id = $1 AND c.deleted_at IS NULL`,
@@ -250,6 +270,7 @@ export const crmRecordRoutes: FastifyPluginAsync = async (app) => {
         website: r.website,
         isLead: r.is_lead,
         isVendor: r.is_vendor,
+        isActive: r.is_active,
         createdAt: r.created_at.toISOString(),
         updatedAt: r.updated_at.toISOString(),
       },
@@ -264,6 +285,112 @@ export const crmRecordRoutes: FastifyPluginAsync = async (app) => {
       },
     };
     return overview;
+  });
+
+  // ---- platforms sold, with the manufacturer rep at the point of sale -----------------------
+  const platformCols: Record<string, string> = {
+    manufacturer: "manufacturer",
+    platform: "platform",
+    soldOn: "sold_on",
+    siteId: "site_id",
+    repName: "rep_name",
+    repEmail: "rep_email",
+    repPhone: "rep_phone",
+    notes: "notes",
+  };
+  const SELECT_PLATFORM = `SELECT p.id, p.company_id, p.manufacturer, p.platform,
+           to_char(p.sold_on, 'YYYY-MM-DD') AS sold_on, p.site_id, s.name AS site_name,
+           p.rep_name, p.rep_email, p.rep_phone, p.notes, p.created_at
+      FROM crm.company_platform p LEFT JOIN crm.site s ON s.id = p.site_id`;
+  const toPlatform = (r: PlatformRow): CompanyPlatform => ({
+    id: Number(r.id),
+    companyId: Number(r.company_id),
+    manufacturer: r.manufacturer,
+    platform: r.platform,
+    soldOn: r.sold_on,
+    siteId: r.site_id === null ? null : Number(r.site_id),
+    siteName: r.site_name,
+    repName: r.rep_name,
+    repEmail: r.rep_email,
+    repPhone: r.rep_phone,
+    notes: r.notes,
+    createdAt: r.created_at.toISOString(),
+  });
+  const platformParams = z.object({ id: idSchema, platformId: idSchema });
+  const platformBelongs = async (db: Db, companyId: number, platformId: number) => {
+    const { rowCount } = await db.query(
+      "SELECT 1 FROM crm.company_platform WHERE id = $1 AND company_id = $2",
+      [platformId, companyId],
+    );
+    if (!rowCount) throw new HttpError(404, "Not Found", `Platform record ${platformId} not found`);
+  };
+
+  app.get("/:id/platforms", read, async (req) => {
+    const { id } = companyId.parse(req.params);
+    await requireCompany(app.pool, id);
+    const { rows } = await app.pool.query<PlatformRow>(
+      `${SELECT_PLATFORM} WHERE p.company_id = $1 ORDER BY p.sold_on DESC NULLS LAST, p.id DESC`,
+      [id],
+    );
+    return { items: rows.map(toPlatform) };
+  });
+
+  app.post("/:id/platforms", write, async (req, reply) => {
+    const { id } = companyId.parse(req.params);
+    const body = companyPlatformInputSchema.parse(req.body);
+    const created = await withActor(app.pool, req.memberId, async (c) => {
+      await requireCompany(c, id);
+      if (body.siteId) await siteBelongs(c, id, body.siteId);
+      const keys = Object.keys(platformCols).filter(
+        (k) => (body as Record<string, unknown>)[k] !== undefined,
+      );
+      const params: unknown[] = [
+        id,
+        req.memberId,
+        ...keys.map((k) => (body as Record<string, unknown>)[k]),
+      ];
+      const { rows } = await c.query<{ id: string }>(
+        `INSERT INTO crm.company_platform (company_id, created_by_member_id, ${keys.map((k) => platformCols[k]).join(", ")})
+         VALUES ($1, $2, ${keys.map((_, i) => `$${i + 3}`).join(", ")}) RETURNING id`,
+        params,
+      );
+      const full = await c.query<PlatformRow>(`${SELECT_PLATFORM} WHERE p.id = $1`, [rows[0]?.id]);
+      return full.rows[0] as PlatformRow;
+    });
+    return reply.status(201).send(toPlatform(created));
+  });
+
+  app.patch("/:id/platforms/:platformId", write, async (req) => {
+    const { id, platformId } = platformParams.parse(req.params);
+    const body = companyPlatformUpdateSchema.parse(req.body);
+    return withActor(app.pool, req.memberId, async (c) => {
+      await platformBelongs(c, id, platformId);
+      if (body.siteId) await siteBelongs(c, id, body.siteId);
+      const sets: string[] = [];
+      const params: unknown[] = [];
+      for (const [k, col] of Object.entries(platformCols)) {
+        const v = (body as Record<string, unknown>)[k];
+        if (v === undefined) continue;
+        params.push(v);
+        sets.push(`${col} = $${params.length}`);
+      }
+      params.push(platformId);
+      await c.query(
+        `UPDATE crm.company_platform SET ${sets.join(", ")}, updated_at = now() WHERE id = $${params.length}`,
+        params,
+      );
+      const full = await c.query<PlatformRow>(`${SELECT_PLATFORM} WHERE p.id = $1`, [platformId]);
+      return toPlatform(full.rows[0] as PlatformRow);
+    });
+  });
+
+  app.delete("/:id/platforms/:platformId", write, async (req, reply) => {
+    const { id, platformId } = platformParams.parse(req.params);
+    await withActor(app.pool, req.memberId, async (c) => {
+      await platformBelongs(c, id, platformId);
+      await c.query("DELETE FROM crm.company_platform WHERE id = $1", [platformId]);
+    });
+    return reply.status(204).send();
   });
 
   // ---- sites -------------------------------------------------------------------------------
