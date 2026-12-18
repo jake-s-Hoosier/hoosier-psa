@@ -92,4 +92,28 @@ export const MORE_LOOKS: Look[] = [
     swatch: ["#ead9b0", "#a83a1a", "#3a2410"],
     glyphs: glyphs("🏠 🏘 🤠 🐎 📯 📜 💰 🎫 ⏳ 🌄 🚂 ⛏ 🛢 🛒 📃 🪙 ♻ 📊 📕 ⚙ ✉ 🔑 ☀ 🌙 ◀ ▶ 🚪 🌵"),
   },
+  {
+    id: "whiskey",
+    name: "Whiskey snob",
+    blurb:
+      "Charred oak, amber and brass. A serif face in small capitals, like a bottle label, and a copper stripe.",
+    swatch: ["#1b120c", "#f1e2c6", "#d98324"],
+    glyphs: glyphs("🥃 🏭 🌾 🛢 🍯 📜 🏆 🎫 ⏳ 🕰 🚚 🪵 🍇 📦 📃 💰 🔄 📊 📒 ⚙ ✉ 🗝 ☀ 🌙 ◀ ▶ 🚪 🍂"),
+  },
+  {
+    id: "pokemon",
+    name: "Pokémon",
+    blurb:
+      "Bright red, white, yellow and blue with chunky outlines and rounded cards. Colours only, no logos or characters.",
+    swatch: ["#f4f6ff", "#cc0000", "#ffcb05"],
+    glyphs: glyphs("⚡ 🏟 📋 🗺 📣 📝 ⭐ 🎒 ⏱ 🧭 🚲 🏕 🔴 🛒 📖 🪙 🔁 📈 📒 🔥 ✉ 🔑 ☀ 🌙 ◀ ▶ 🚪 🌟"),
+  },
+  {
+    id: "lego",
+    name: "LEGO",
+    blurb:
+      "Red, yellow, blue and white bricks, a row of studs along the top and a chunky brick shadow. Colours only, no logos.",
+    swatch: ["#f4f1e8", "#d01012", "#ffd500"],
+    glyphs: glyphs("🧱 🏠 🧩 🔗 📣 📋 🏆 🎫 ⏱ 🚩 🚚 🏗 🧸 📦 📃 💰 🔄 📊 📒 ⚙ ✉ 🔑 ☀ 🌙 ◀ ▶ 🚪 🧩"),
+  },
 ];

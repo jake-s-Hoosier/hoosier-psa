@@ -2312,3 +2312,232 @@ a.tile:hover {
 /* company active toggle */
 .active-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; cursor: pointer; }
 .company-card:has(.active-toggle input:not(:checked)) .company-avatar { opacity: 0.5; filter: grayscale(1); }
+
+/* More looks 2: Whiskey snob, Pokemon (colours only), LEGO (colours only). */
+:root[data-look="whiskey"] {
+  --color-danger: #ff8a80;
+  --color-notice-bg: #2b2210;
+  --color-notice-border: #6b5421;
+  --color-notice-text: #f0c36b;
+  --color-note-internal: #3a3416;
+  --tone-ok-bg: #1f3a24;
+  --tone-ok-fg: #a5e0b0;
+  --tone-warn-bg: #4a3512;
+  --tone-warn-fg: #f3cd72;
+  --tone-bad-bg: #4a1c19;
+  --tone-bad-fg: #ffaaa3;
+  --tone-info-bg: #3a2a18;
+  --tone-info-fg: #e6c58f;
+  --tone-neutral-bg: #2f2218;
+  --tone-neutral-fg: #cdb690;
+  color-scheme: dark;
+}
+:root[data-look="pokemon"],
+:root[data-look="lego"] {
+  --color-danger: #b42318;
+  --color-notice-bg: #fff4e5;
+  --color-notice-border: #f5c37a;
+  --color-notice-text: #8a5a00;
+  --color-note-internal: #fef9c3;
+  --tone-ok-bg: #dcf3e1;
+  --tone-ok-fg: #14602e;
+  --tone-warn-bg: #fff1cc;
+  --tone-warn-fg: #7a4f00;
+  --tone-bad-bg: #fbe0de;
+  --tone-bad-fg: #9b1c14;
+  --tone-info-bg: #dde8fb;
+  --tone-info-fg: #1d3f8f;
+  --tone-neutral-bg: #eceef2;
+  --tone-neutral-fg: #4a5360;
+  color-scheme: light;
+}
+
+/* Whiskey snob: charred oak, amber and brass, a serif face in small capitals, a copper stripe on top. */
+:root[data-look="whiskey"] {
+  --font-sans: "Georgia", "Palatino Linotype", "Book Antiqua", serif;
+  --color-bg: #1b120c;
+  --color-surface: #2a1c12;
+  --color-border: #5a3d22;
+  --color-text: #f1e2c6;
+  --color-text-muted: #bfa57c;
+  --color-accent: #d98324;
+  --color-accent-contrast: #1b120c;
+  --color-accent-soft: #4a3216;
+  --color-link: #f0b35a;
+  --color-nav-bg: #120b06;
+  --color-nav-text: #d6bb8e;
+  --color-nav-active: #f6c667;
+  --color-band: #241811;
+  --color-hover: #3a2716;
+  --color-head: #3a2716;
+  --radius: 3px;
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+:root[data-look="whiskey"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #8a4b14, #e0953a, #f6c667, #e0953a, #8a4b14);
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="whiskey"] h1,
+:root[data-look="whiskey"] h2,
+:root[data-look="whiskey"] h3 {
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+  color: #f6c667;
+  font-weight: 600;
+}
+:root[data-look="whiskey"] .card,
+:root[data-look="whiskey"] .dialog {
+  border: 1px solid #5a3d22;
+  box-shadow: inset 0 0 0 3px #2a1c12, inset 0 0 0 4px #4a3216;
+}
+:root[data-look="whiskey"] .nav button[aria-current="page"],
+:root[data-look="whiskey"] .nav button[aria-current="true"] {
+  background: #3a2716;
+  box-shadow: inset 3px 0 0 #d98324;
+}
+:root[data-look="whiskey"] .btn.primary {
+  border: 1px solid #f6c667;
+  letter-spacing: 0.5px;
+}
+
+/* Pokemon: red, white, yellow and blue; chunky outlines, rounded cards, a red-and-black bar on top. Colours only. */
+:root[data-look="pokemon"] {
+  --font-sans: "Trebuchet MS", "Verdana", "Segoe UI", sans-serif;
+  --color-bg: #f4f6ff;
+  --color-surface: #ffffff;
+  --color-border: #222222;
+  --color-text: #1f2230;
+  --color-text-muted: #4f5570;
+  --color-accent: #cc0000;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #ffe0e0;
+  --color-link: #3b4cca;
+  --color-nav-bg: #cc0000;
+  --color-nav-text: #ffe9e9;
+  --color-nav-active: #1f2230;
+  --color-band: #f0f3ff;
+  --color-hover: #fff3b0;
+  --color-head: #ffcb05;
+  --radius: 14px;
+  --shadow-sm: 3px 3px 0 #222222;
+}
+:root[data-look="pokemon"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 10px;
+  background: linear-gradient(#cc0000 0 6px, #222222 6px 8px, #ffffff 8px);
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="pokemon"] h1,
+:root[data-look="pokemon"] h2,
+:root[data-look="pokemon"] h3 {
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+:root[data-look="pokemon"] h1 {
+  color: #3b4cca;
+  text-shadow: 2px 2px 0 #ffcb05;
+}
+:root[data-look="pokemon"] .card,
+:root[data-look="pokemon"] .dialog {
+  border: 3px solid #222222;
+}
+:root[data-look="pokemon"] .nav button[aria-current="page"],
+:root[data-look="pokemon"] .nav button[aria-current="true"] {
+  background: #ffcb05;
+  color: #1f2230;
+  box-shadow: none;
+}
+:root[data-look="pokemon"] .nav button[aria-current="page"] .icon,
+:root[data-look="pokemon"] .nav button[aria-current="true"] .icon {
+  color: #1f2230;
+}
+:root[data-look="pokemon"] th {
+  color: #1f2230;
+}
+:root[data-look="pokemon"] .btn.primary {
+  border: 2px solid #222222;
+  box-shadow: 2px 2px 0 #222222;
+}
+
+/* LEGO: red, yellow, blue and white bricks; a row of studs along the top; a chunky brick shadow. Colours only. */
+:root[data-look="lego"] {
+  --font-sans: "Arial Rounded MT Bold", "Trebuchet MS", "Verdana", sans-serif;
+  --color-bg: #f4f1e8;
+  --color-surface: #ffffff;
+  --color-border: #1a1a1a;
+  --color-text: #1a1a1a;
+  --color-text-muted: #55554f;
+  --color-accent: #006db7;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #d6e9f8;
+  --color-link: #0a4f93;
+  --color-nav-bg: #d01012;
+  --color-nav-text: #ffe3e3;
+  --color-nav-active: #1a1a1a;
+  --color-band: #faf7ee;
+  --color-hover: #fff3b0;
+  --color-head: #ffd500;
+  --radius: 6px;
+  --shadow-sm: 0 4px 0 #b3b0a4;
+}
+:root[data-look="lego"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  background-color: #ffd500;
+  background-image: radial-gradient(circle at 50% 55%, #ffe65c 0 4px, #c9a700 4.5px 5.5px, transparent 6px);
+  background-size: 22px 14px;
+  border-top: 2px solid #1a1a1a;
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="lego"] h1,
+:root[data-look="lego"] h2,
+:root[data-look="lego"] h3 {
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+:root[data-look="lego"] h1 {
+  color: #d01012;
+}
+:root[data-look="lego"] .card,
+:root[data-look="lego"] .dialog {
+  border: 2px solid #1a1a1a;
+  box-shadow: 0 4px 0 #b3b0a4;
+}
+:root[data-look="lego"] .nav button[aria-current="page"],
+:root[data-look="lego"] .nav button[aria-current="true"] {
+  background: #ffd500;
+  color: #1a1a1a;
+  box-shadow: none;
+}
+:root[data-look="lego"] .nav button[aria-current="page"] .icon,
+:root[data-look="lego"] .nav button[aria-current="true"] .icon {
+  color: #1a1a1a;
+}
+:root[data-look="lego"] th {
+  color: #1a1a1a;
+}
+:root[data-look="lego"] .btn.primary {
+  border: 2px solid #1a1a1a;
+  box-shadow: 0 3px 0 #003c66;
+}
+:root[data-look="pokemon"] .nav-toggle,
+:root[data-look="lego"] .nav-toggle {
+  color: #ffffff;
+}

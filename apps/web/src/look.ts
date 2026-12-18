@@ -19,7 +19,10 @@ export type LookId =
   | "dos"
   | "macii"
   | "synthwave"
-  | "wildwest";
+  | "wildwest"
+  | "whiskey"
+  | "pokemon"
+  | "lego";
 
 export interface Look {
   id: LookId;
