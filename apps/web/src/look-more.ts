@@ -116,4 +116,28 @@ export const MORE_LOOKS: Look[] = [
     swatch: ["#f4f1e8", "#d01012", "#ffd500"],
     glyphs: glyphs("🧱 🏠 🧩 🔗 📣 📋 🏆 🎫 ⏱ 🚩 🚚 🏗 🧸 📦 📃 💰 🔄 📊 📒 ⚙ ✉ 🔑 ☀ 🌙 ◀ ▶ 🚪 🧩"),
   },
+  {
+    id: "spidey",
+    name: "Spider-Man",
+    blurb:
+      "Red and blue with black web lines, bold slanted capitals and a city-night feel. Colours only, no characters or logos.",
+    swatch: ["#10162f", "#e23636", "#2b59c3"],
+    glyphs: glyphs("🏙 🕸 🕷 🧵 📣 📝 🎯 🎫 ⏱ 🌃 🚕 🏢 📷 📦 📰 💵 🔄 📈 📒 ⚙ ✉ 🗝 ☀ 🌙 ◀ ▶ 🚪 🕸"),
+  },
+  {
+    id: "sharks",
+    name: "San Jose Sharks",
+    blurb:
+      "Deep teal, black, orange and white with a wave stripe and hockey symbols. Colours only, no team marks.",
+    swatch: ["#00444a", "#ffffff", "#ea7200"],
+    glyphs: glyphs("🦈 🏟 🥅 🏒 📣 📋 🏆 🎫 ⏱ 🚩 🚌 🧊 🎽 🛒 📜 💰 🔄 📊 📒 ⚙ ✉ 🔑 ☀ 🌙 ◀ ▶ 🚪 🌊"),
+  },
+  {
+    id: "purdue",
+    name: "Purdue",
+    blurb:
+      "Old gold and black with a slab-serif face, gold rules and engineering symbols. Colours only, no university marks.",
+    swatch: ["#000000", "#cfb991", "#ffffff"],
+    glyphs: glyphs("🚂 🏭 ⚙ 🔧 📣 📐 🚀 🎫 ⏱ 🧭 🚜 🏗 🔩 📦 📜 💰 🔄 📊 📒 🤖 ✉ 🔑 ☀ 🌙 ◀ ▶ 🚪 ⚙"),
+  },
 ];

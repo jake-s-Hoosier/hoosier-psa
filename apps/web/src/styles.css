@@ -2541,3 +2541,223 @@ a.tile:hover {
 :root[data-look="lego"] .nav-toggle {
   color: #ffffff;
 }
+
+/* More looks 3: Spider-Man, San Jose Sharks, Purdue (colours only, no characters, logos or team or school marks). */
+:root[data-look="spidey"],
+:root[data-look="sharks"] {
+  --color-danger: #ff8a80;
+  --color-notice-bg: #2b2210;
+  --color-notice-border: #6b5421;
+  --color-notice-text: #f0c36b;
+  --color-note-internal: #3a3416;
+  --tone-ok-bg: #173a24;
+  --tone-ok-fg: #8fe3a8;
+  --tone-warn-bg: #3d3112;
+  --tone-warn-fg: #f3cd72;
+  --tone-bad-bg: #4a1c19;
+  --tone-bad-fg: #ffaaa3;
+  --tone-info-bg: #1b2f55;
+  --tone-info-fg: #a9c3f5;
+  --tone-neutral-bg: #272c35;
+  --tone-neutral-fg: #b5bdca;
+  color-scheme: dark;
+}
+:root[data-look="purdue"] {
+  --color-danger: #b42318;
+  --color-notice-bg: #fff4e5;
+  --color-notice-border: #f5c37a;
+  --color-notice-text: #8a5a00;
+  --color-note-internal: #fef9c3;
+  --tone-ok-bg: #dcf3e1;
+  --tone-ok-fg: #14602e;
+  --tone-warn-bg: #fff1cc;
+  --tone-warn-fg: #7a4f00;
+  --tone-bad-bg: #fbe0de;
+  --tone-bad-fg: #9b1c14;
+  --tone-info-bg: #dde8fb;
+  --tone-info-fg: #1d3f8f;
+  --tone-neutral-bg: #eceef2;
+  --tone-neutral-fg: #4a5360;
+  color-scheme: light;
+}
+
+/* Spider-Man: night-city navy, red and blue, black web lines in the background, bold slanted capitals. */
+:root[data-look="spidey"] {
+  --font-sans: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+  --color-bg: #10162f;
+  --color-surface: #171f40;
+  --color-border: #2f3d78;
+  --color-text: #eef1ff;
+  --color-text-muted: #a9b3e0;
+  --color-accent: #e23636;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #4a1e2c;
+  --color-link: #7fa6ff;
+  --color-nav-bg: #b01218;
+  --color-nav-text: #ffe1e1;
+  --color-nav-active: #ffffff;
+  --color-band: #131a37;
+  --color-hover: #22306a;
+  --color-head: #1d3a9a;
+  --radius: 4px;
+  --shadow-sm: 0 2px 0 #000000;
+}
+:root[data-look="spidey"] body {
+  background-image:
+    repeating-linear-gradient(60deg, transparent 0 46px, rgba(255, 255, 255, 0.035) 46px 47px),
+    repeating-linear-gradient(-60deg, transparent 0 46px, rgba(255, 255, 255, 0.035) 46px 47px);
+}
+:root[data-look="spidey"] h1,
+:root[data-look="spidey"] h2,
+:root[data-look="spidey"] h3 {
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+:root[data-look="spidey"] h1 {
+  color: #ff4d4d;
+  text-shadow: 2px 2px 0 #1d3a9a;
+}
+:root[data-look="spidey"] .card,
+:root[data-look="spidey"] .dialog {
+  border: 2px solid #2f3d78;
+  border-top: 3px solid #e23636;
+}
+:root[data-look="spidey"] .nav button[aria-current="page"],
+:root[data-look="spidey"] .nav button[aria-current="true"] {
+  background: #1d3a9a;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #ffffff;
+}
+:root[data-look="spidey"] .btn.primary {
+  border: 2px solid #ffffff;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* San Jose Sharks: deep teal, black, orange and white; a wave stripe on top. No team marks used. */
+:root[data-look="sharks"] {
+  --font-sans: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+  --color-bg: #00292d;
+  --color-surface: #00383d;
+  --color-border: #0b6a72;
+  --color-text: #e9fbfc;
+  --color-text-muted: #9fcfd3;
+  --color-accent: #ea7200;
+  --color-accent-contrast: #000000;
+  --color-accent-soft: #4a3000;
+  --color-link: #5fe0e8;
+  --color-nav-bg: #000000;
+  --color-nav-text: #bfe9ec;
+  --color-nav-active: #ea7200;
+  --color-band: #003035;
+  --color-hover: #064c52;
+  --color-head: #006d75;
+  --radius: 6px;
+  --shadow-sm: 0 2px 0 #000000;
+}
+:root[data-look="sharks"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6px;
+  background: linear-gradient(#ea7200 0 2px, #000000 2px 3px, #006d75 3px);
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="sharks"] h1,
+:root[data-look="sharks"] h2,
+:root[data-look="sharks"] h3 {
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+:root[data-look="sharks"] h1 {
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #ea7200;
+}
+:root[data-look="sharks"] .card,
+:root[data-look="sharks"] .dialog {
+  border: 2px solid #0b6a72;
+}
+:root[data-look="sharks"] .nav button[aria-current="page"],
+:root[data-look="sharks"] .nav button[aria-current="true"] {
+  background: #006d75;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #ea7200;
+}
+:root[data-look="sharks"] .btn.primary {
+  border: 2px solid #000000;
+  font-weight: 800;
+}
+
+/* Purdue: old gold and black, slab serif, gold rules, a black-and-gold bar on top. No university marks used. */
+:root[data-look="purdue"] {
+  --font-sans: "Rockwell", "Cambria", "Georgia", serif;
+  --color-bg: #f6f2e8;
+  --color-surface: #ffffff;
+  --color-border: #1a1a1a;
+  --color-text: #151515;
+  --color-text-muted: #555048;
+  --color-accent: #000000;
+  --color-accent-contrast: #cfb991;
+  --color-accent-soft: #efe6d0;
+  --color-link: #6f5a1d;
+  --color-nav-bg: #000000;
+  --color-nav-text: #e3d3ad;
+  --color-nav-active: #cfb991;
+  --color-band: #faf7ef;
+  --color-hover: #efe6d0;
+  --color-head: #cfb991;
+  --radius: 2px;
+  --shadow-sm: 3px 3px 0 #cfb991;
+}
+:root[data-look="purdue"] body::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  background: linear-gradient(#000000 0 4px, #cfb991 4px);
+  pointer-events: none;
+  z-index: 60;
+}
+:root[data-look="purdue"] h1,
+:root[data-look="purdue"] h2,
+:root[data-look="purdue"] h3 {
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+:root[data-look="purdue"] h1 {
+  border-bottom: 3px solid #cfb991;
+  display: inline-block;
+  padding-bottom: 2px;
+}
+:root[data-look="purdue"] .card,
+:root[data-look="purdue"] .dialog {
+  border: 2px solid #000000;
+  border-top: 5px solid #cfb991;
+}
+:root[data-look="purdue"] .nav button[aria-current="page"],
+:root[data-look="purdue"] .nav button[aria-current="true"] {
+  background: #cfb991;
+  color: #000000;
+  box-shadow: none;
+}
+:root[data-look="purdue"] .nav button[aria-current="page"] .icon,
+:root[data-look="purdue"] .nav button[aria-current="true"] .icon {
+  color: #000000;
+}
+:root[data-look="purdue"] th {
+  color: #000000;
+}
+:root[data-look="purdue"] .btn.primary {
+  border: 2px solid #cfb991;
+  box-shadow: 2px 2px 0 #cfb991;
+}

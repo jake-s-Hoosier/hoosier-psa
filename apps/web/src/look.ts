@@ -22,7 +22,10 @@ export type LookId =
   | "wildwest"
   | "whiskey"
   | "pokemon"
-  | "lego";
+  | "lego"
+  | "spidey"
+  | "sharks"
+  | "purdue";
 
 export interface Look {
   id: LookId;
